@@ -64,8 +64,9 @@ export function limitsPda(program = programId()): PublicKey {
 
 /** `task_id` as the 8 little-endian bytes the program uses in its seeds. */
 export function taskIdBytes(taskId: bigint): Buffer {
+  if (taskId < 0n || taskId > (1n << 64n) - 1n) throw new RangeError("Task ID must fit in a u64.");
   const buf = Buffer.alloc(8);
-  buf.writeBigUInt64LE(taskId);
+  new DataView(buf.buffer, buf.byteOffset, buf.byteLength).setBigUint64(0, taskId, true);
   return buf;
 }
 

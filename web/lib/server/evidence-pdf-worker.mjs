@@ -44,10 +44,12 @@ async function searchPages({ bytes, phrase }) {
     }
     return { kind: "absent", pages: pdf.numPages, ...firstText };
   } catch (error) {
+    const unsupported = ["InvalidPDFException", "MissingPDFException", "FormatError"].includes(error?.name);
     return {
       kind: "manual",
       reason: error?.name === "PasswordException" ? "The PDF is password-protected."
-        : "The PDF is damaged or uses an unsupported format.",
+        : unsupported ? "The PDF is damaged or uses an unsupported format."
+        : "PDF text extraction is currently unavailable.",
     };
   } finally {
     await loading.destroy();

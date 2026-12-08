@@ -876,6 +876,434 @@ export type Rubric = {
       "args": []
     },
     {
+      "name": "sealMilestonePlan",
+      "docs": [
+        "Seal the schedule of two funded tasks without pooling their escrows."
+      ],
+      "discriminator": [
+        231,
+        118,
+        177,
+        144,
+        204,
+        0,
+        67,
+        10
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "docs": [
+            "The original poster of both tasks signs and pays for the plan records."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The singleton config fixes the mint shared by both milestones."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "plan",
+          "docs": [
+            "Only the poster can create this plan ID. Initialization prevents its",
+            "immutable schedule from being overwritten by a later transaction."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  105,
+                  108,
+                  101,
+                  115,
+                  116,
+                  111,
+                  110,
+                  101,
+                  95,
+                  112,
+                  108,
+                  97,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "planId"
+              }
+            ]
+          }
+        },
+        {
+          "name": "firstTask",
+          "docs": [
+            "The first canonical Task belongs to the signer and uses the configured mint."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "account",
+                "path": "firstTask.taskId",
+                "account": "task"
+              }
+            ]
+          }
+        },
+        {
+          "name": "firstEscrow",
+          "docs": [
+            "The first escrow is the actual associated token account for this Task and mint."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "firstTask"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.bountyMint",
+                "account": "config"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "firstMember",
+          "docs": [
+            "Each Task's membership address is unique, even across different plans."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  105,
+                  108,
+                  101,
+                  115,
+                  116,
+                  111,
+                  110,
+                  101,
+                  95,
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "firstTask"
+              }
+            ]
+          }
+        },
+        {
+          "name": "secondTask",
+          "docs": [
+            "The second Task has the same ownership and mint requirements and must",
+            "be distinct so the same escrow is never counted twice."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "account",
+                "path": "secondTask.taskId",
+                "account": "task"
+              }
+            ]
+          }
+        },
+        {
+          "name": "secondEscrow",
+          "docs": [
+            "The second escrow must also be the Task's canonical associated token account."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "secondTask"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config.bountyMint",
+                "account": "config"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "secondMember",
+          "docs": [
+            "An existing membership cannot be reassigned, so concurrent plans cannot",
+            "claim the same funded Task. Only one transaction can initialize this PDA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  105,
+                  108,
+                  101,
+                  115,
+                  116,
+                  111,
+                  110,
+                  101,
+                  95,
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "secondTask"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "docs": [
+            "The system program initializes the plan and the two membership PDAs."
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "planId",
+          "type": "u64"
+        },
+        {
+          "name": "milestones",
+          "type": {
+            "array": [
+              {
+                "defined": {
+                  "name": "milestoneTerms"
+                }
+              },
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "setFeeDestination",
       "docs": [
         "Point the protocol fee at a different wallet. Admin only.",
@@ -1962,6 +2390,32 @@ export type Rubric = {
       ]
     },
     {
+      "name": "milestoneMember",
+      "discriminator": [
+        97,
+        169,
+        22,
+        13,
+        60,
+        158,
+        70,
+        30
+      ]
+    },
+    {
+      "name": "milestonePlan",
+      "discriminator": [
+        148,
+        177,
+        19,
+        251,
+        143,
+        101,
+        40,
+        156
+      ]
+    },
+    {
       "name": "task",
       "discriminator": [
         79,
@@ -2085,6 +2539,16 @@ export type Rubric = {
       "code": 6021,
       "name": "limitOutOfRange",
       "msg": "The limit must be above zero and no more than the hard ceiling."
+    },
+    {
+      "code": 6022,
+      "name": "duplicateMilestone",
+      "msg": "A milestone plan must contain two different tasks."
+    },
+    {
+      "code": 6023,
+      "name": "milestoneTermsMismatch",
+      "msg": "The funded task does not match the signed milestone terms."
     }
   ],
   "types": [
@@ -2206,6 +2670,98 @@ export type Rubric = {
               "Stored canonical bump."
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "milestoneMember",
+      "docs": [
+        "A permanent one-to-one link from an individual Task PDA to its plan."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "plan",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "milestonePlan",
+      "docs": [
+        "An immutable receipt for two independently funded task escrows. The Task",
+        "accounts still own settlement and expiry. This account holds no tokens."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "planId",
+            "type": "u64"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "totalBounty",
+            "type": "u64"
+          },
+          {
+            "name": "milestones",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "milestoneTerms"
+                  }
+                },
+                2
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "milestoneTerms",
+      "docs": [
+        "The values the poster signs when linking a funded task to a plan."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "taskId",
+            "type": "u64"
+          },
+          {
+            "name": "rubricHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bountyAmount",
+            "type": "u64"
+          },
+          {
+            "name": "deadline",
+            "type": "i64"
           }
         ]
       }

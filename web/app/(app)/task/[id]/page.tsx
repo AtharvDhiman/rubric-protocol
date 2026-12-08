@@ -27,7 +27,7 @@ import { reviewerOfModel } from "@/lib/review";
 import { Oracle, type OracleState } from "@/components/rig/Oracle";
 import { InspectionTable } from "@/components/InspectionTable";
 import { SolveBlock } from "@/components/SolveBlock";
-import { explorerTxUrl } from "@/lib/env";
+import { explorerTxUrl, solanaCluster } from "@/lib/env";
 import { formatRecordNumber } from "@/lib/task-id";
 import { holdDetail, isOperationalHold } from "@/lib/holds";
 import { holdCopy, reclaimOpensAt } from "@/lib/held-copy";
@@ -139,7 +139,7 @@ export default async function TaskPage({
   }
 
   const evidenceMode = isEvidenceRubric(task.clauses);
-  const bountyUnit = evidenceMode ? "Devnet test tokens" : "USDC";
+  const bountyUnit = evidenceMode ? (solanaCluster() === "localnet" ? "Local validator test tokens" : "Devnet test tokens") : "USDC";
   const parsedEvidence = evidenceMode && task.submissionContent ? parseEvidence(task.submissionContent) : null;
   const packet = parsedEvidence?.ok ? parsedEvidence.packet : null;
   const recordNumber = formatRecordNumber(task.onchainTaskId);
@@ -444,6 +444,7 @@ export default async function TaskPage({
                   </ul>
                 </details>
               )}
+              <Link className="btn btn-text" href={`/api/v1/tasks/${task.id}/evidence`}>Open evidence record JSON</Link>
             </section>
           )}
 

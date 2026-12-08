@@ -17,6 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
@@ -308,6 +309,7 @@ export default function CreatePage() {
 
           <RubricDraft hasEdits={Boolean(title.trim() || clauses.some((clause) => clause.trim()))}
             onApply={(draft) => { setTitle(draft.title); setClauses(draft.clauses); }} />
+          {process.env.NEXT_PUBLIC_RUBRIC_MILESTONES === "1" && <p><Link href="/milestones">Link funded tasks into a milestone plan</Link></p>}
 
           <div style={{ marginTop: 40 }}>
             <label className="label" style={{ display: "block" }}>
@@ -330,7 +332,7 @@ export default function CreatePage() {
 
             <details style={{ marginTop: 16 }}>
               <summary>Check an evidence file</summary>
-              <p>Evidence tasks run on Devnet and require an independent reviewer to settle.</p>
+              <p>Evidence tasks use test tokens and require an independent reviewer to settle.</p>
               <p>Check CSV rows and headers, a phrase in a PDF, or a file against a pinned public GitHub commit.</p>
               <code style={{ overflowWrap: "anywhere" }}>{"[evidence:v1] SHA256 file-name followed by its 64-character lowercase digest"}</code>
               {clauses.filter((clause) => clause.trim()).length < MAX_CLAUSES && (

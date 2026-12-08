@@ -1,6 +1,7 @@
 import "server-only";
 
 import { PublicKey } from "@solana/web3.js";
+import { rpcUrl } from "../env";
 import { parseReviewers } from "../review";
 import { taskPda } from "../solana";
 import { loadIdl, serverConnection } from "./program";
@@ -40,6 +41,9 @@ export async function evidenceConfirmationMatches(
 }
 
 const DEVNET_GENESIS = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG";
+const PUBLIC_GENESIS = new Set([
+  DEVNET_GENESIS, "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY",
+]);
 
 export function hasIndependentReviewer(...excluded: string[]): boolean {
   return parseReviewers(process.env.REVIEWER_ADDRESSES).addresses.some((address) => {
@@ -58,13 +62,16 @@ export async function evidenceNetworkFailure(): Promise<Failure | null> {
     status: 403,
     body: { code: "EVIDENCE_DEVNET_ONLY", error: "Evidence tasks require Solana Devnet." },
   };
-  if (cluster !== "devnet") return blocked;
+  const localGenesis = process.env.RUBRIC_EVIDENCE_LOCAL_GENESIS;
   try {
-    return await serverConnection().getGenesisHash() === DEVNET_GENESIS ? null : blocked;
+    const local = cluster === "localnet" && process.env.NODE_ENV === "development" &&
+      localGenesis && !PUBLIC_GENESIS.has(localGenesis) && new URL(rpcUrl()).hostname === "127.0.0.1";
+    if (cluster !== "devnet" && !local) return blocked;
+    return await serverConnection().getGenesisHash() === (local ? localGenesis : DEVNET_GENESIS) ? null : blocked;
   } catch {
     return {
       status: 503,
-      body: { code: "EVIDENCE_NETWORK_UNAVAILABLE", error: "Could not verify the Devnet connection." },
+      body: { code: "EVIDENCE_NETWORK_UNAVAILABLE", error: "Could not verify the evidence test network connection." },
     };
   }
 }

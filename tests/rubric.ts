@@ -347,6 +347,23 @@ describe("rubric", () => {
       .signers([signer]);
   }
 
+  const derived = (...seeds: Buffer[]) =>
+    PublicKey.findProgramAddressSync(seeds, program.programId)[0];
+  const membershipFor = (task: PublicKey) => derived(Buffer.from("milestone_member"), task.toBuffer());
+
+  async function planCall(firstTask: PublicKey, secondTask: PublicKey, planId = newTaskId()) {
+    const plan = derived(Buffer.from("milestone_plan"), creator.publicKey.toBuffer(), planId.toArrayLike(Buffer, "le", 8));
+    const terms = (await Promise.all([firstTask, secondTask].map((key) => program.account.task.fetch(key))))
+      .map(({ taskId, rubricHash, bountyAmount, deadline }) => ({ taskId, rubricHash, bountyAmount, deadline }));
+    const build = () => program.methods.sealMilestonePlan(planId, terms).accounts({
+      creator: creator.publicKey, config: configPda, plan,
+      firstTask, firstEscrow: escrowFor(firstTask), firstMember: membershipFor(firstTask),
+      secondTask, secondEscrow: escrowFor(secondTask), secondMember: membershipFor(secondTask),
+      systemProgram: SystemProgram.programId,
+    }).signers([creator]);
+    return { build, plan, terms };
+  }
+
   // -------------------------------------------------------------------------
   // Setup
   // -------------------------------------------------------------------------
@@ -620,6 +637,73 @@ describe("rubric", () => {
     const account = await program.account.task.fetch(task);
     assert.deepEqual(Object.keys(account.state), ["refunded"]);
     assert.isNull(await connection.getAccountInfo(escrowFor(task)));
+  });
+
+  it("seals two milestones and pays one exactly once while the other remains reclaimable", async () => {
+    const firstAmount = 1_234_567;
+    const secondAmount = 2_345_678;
+    const { task: firstTask } = await createTask({ bounty: firstAmount });
+    const { task: secondTask } = await createTask({ bounty: secondAmount, deadlineOffsetSeconds: 10 });
+    const { build, plan, terms } = await planCall(firstTask, secondTask);
+    await build().rpc();
+    const receipt = await program.account.milestonePlan.fetch(plan);
+    assert.equal(receipt.totalBounty.toNumber(), firstAmount + secondAmount);
+    assert.deepEqual(receipt.milestones, terms);
+    assert.equal((await program.account.milestoneMember.fetch(membershipFor(firstTask))).plan.toBase58(), plan.toBase58());
+    assert.equal((await program.account.milestoneMember.fetch(membershipFor(secondTask))).index, 1);
+    await submitWork(firstTask);
+    const [workerBefore, feeBefore, refundBefore] = await Promise.all([workerAta, feeAta, creatorAta].map(balanceOf));
+    const fee = Math.floor(firstAmount * FEE_BPS / 10_000);
+
+    // Different confidence values yield distinct signed transactions in the same blockhash window.
+    const attempts = await Promise.allSettled([verdictCall(firstTask, true, 91).rpc(), verdictCall(firstTask, true, 92).rpc()]);
+    assert.equal(attempts.filter(({ status }) => status === "fulfilled").length, 1);
+    assert.equal(await balanceOf(workerAta), workerBefore + firstAmount - fee);
+    assert.equal(await balanceOf(feeAta), feeBefore + fee);
+    assert.equal(await balanceOf(escrowFor(secondTask)), secondAmount);
+    assert.isNull(await connection.getAccountInfo(escrowFor(firstTask)));
+
+    const reclaim = () => program.methods.reclaimExpired().accounts({
+      creator: creator.publicKey, task: secondTask, mint, escrow: escrowFor(secondTask),
+      creatorTokenAccount: creatorAta, tokenProgram: TOKEN_PROGRAM_ID,
+    }).signers([creator]).rpc();
+    const remaining = terms[1].deadline.toNumber() * 1000 - Date.now();
+    await sleep(Math.max(0, remaining) + 2500);
+    await reclaim();
+    assert.equal(await balanceOf(creatorAta), refundBefore + secondAmount);
+    assert.equal(await balanceOf(workerAta), workerBefore + firstAmount - fee);
+    assert.equal(await balanceOf(feeAta), feeBefore + fee);
+    assert.isNull(await connection.getAccountInfo(escrowFor(secondTask)));
+    await expectFailure(reclaim());
+    assert.deepEqual((await program.account.milestonePlan.fetch(plan)).milestones, terms);
+  });
+
+  it("rejects altered milestone terms and concurrent reuse of a funded task", async () => {
+    const { task: firstTask } = await createTask({ bounty: ONE_USDC });
+    const { task: secondTask } = await createTask({ bounty: 2 * ONE_USDC });
+    const { task: thirdTask } = await createTask({ bounty: 3 * ONE_USDC });
+    const duplicate = await planCall(firstTask, firstTask);
+    // Anchor initializes the two membership accounts before the task constraints.
+    // Identical tasks therefore collide at the system program's allocation step.
+    await expectFailure(duplicate.build().rpc());
+    assert.isNull(await connection.getAccountInfo(duplicate.plan));
+    assert.isNull(await connection.getAccountInfo(membershipFor(firstTask)));
+    const plan = await planCall(firstTask, secondTask);
+    const amount = plan.terms[0].bountyAmount;
+    plan.terms[0].bountyAmount = amount.addn(1);
+    await expectError(plan.build().rpc(), "MilestoneTermsMismatch");
+    assert.isNull(await connection.getAccountInfo(plan.plan));
+    assert.isNull(await connection.getAccountInfo(membershipFor(firstTask)));
+    plan.terms[0].bountyAmount = amount;
+
+    const other = await planCall(firstTask, thirdTask);
+    const results = await Promise.allSettled([plan.build().rpc(), other.build().rpc()]);
+    assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+    const winner = results[0].status === "fulfilled" ? plan.plan : other.plan;
+    assert.equal((await program.account.milestoneMember.fetch(membershipFor(firstTask))).plan.toBase58(), winner.toBase58());
+    assert.equal(await balanceOf(escrowFor(firstTask)), ONE_USDC);
+    assert.equal(await balanceOf(escrowFor(secondTask)), 2 * ONE_USDC);
+    assert.equal(await balanceOf(escrowFor(thirdTask)), 3 * ONE_USDC);
   });
 
   // =========================================================================

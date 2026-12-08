@@ -181,3 +181,32 @@ impl Task {
         matches!(self.state, TaskState::Settled | TaskState::Refunded)
     }
 }
+
+/// The values the poster signs when linking a funded task to a plan.
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
+pub struct MilestoneTerms {
+    pub task_id: u64,
+    pub rubric_hash: [u8; 32],
+    pub bounty_amount: u64,
+    pub deadline: i64,
+}
+
+/// An immutable receipt for two independently funded task escrows. The Task
+/// accounts still own settlement and expiry. This account holds no tokens.
+#[account]
+#[derive(InitSpace)]
+pub struct MilestonePlan {
+    pub creator: Pubkey,
+    pub plan_id: u64,
+    pub mint: Pubkey,
+    pub total_bounty: u64,
+    pub milestones: [MilestoneTerms; 2],
+}
+
+/// A permanent one-to-one link from an individual Task PDA to its plan.
+#[account]
+#[derive(InitSpace)]
+pub struct MilestoneMember {
+    pub plan: Pubkey,
+    pub index: u8,
+}

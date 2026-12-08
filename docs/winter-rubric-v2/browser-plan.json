@@ -1,0 +1,41 @@
+{
+  "network": "local validator",
+  "browserWallet": "repository Phantom test adapter with a disposable wallet",
+  "signature": "7nnKuJTF9NYvXjTRMPYqdySzPKJ69aPe5pMwdmT4jUJc2zu6F3wL24A6FcbZzU3NjqGm2sfP1YDppHuBNUrEv6s",
+  "slot": 2354,
+  "cluster": "localnet",
+  "plan": {
+    "version": 1,
+    "address": "85ij4xWDTokgFRtmtbeBqevPnjQ4JvDG6nMhj4G8U9fk",
+    "planId": "28999091816032464",
+    "creator": "26dYZHpUuQ2DUtVUy6JHofapocvjW8GUuWyxcvXZxmuD",
+    "mint": "36XVqxP6bGpFe4Y1YB9eW7Fdq36FQ72nyGFSEs925zEH",
+    "totalBounty": "2000000",
+    "milestones": [
+      {
+        "taskId": "87464135",
+        "taskAddress": "DxCUB3c4bk49VZETNGsWeTzwAzjR5LyFYK2R9V2bxvHb",
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "bountyAmount": "1000000",
+        "deadline": "2026-12-08T14:53:27.000Z",
+        "state": "open",
+        "record": {
+          "id": "cmxerf3g5000430fnpfyjk5k0",
+          "title": "Winter v2 evidence rehearsal"
+        }
+      },
+      {
+        "taskId": "101970969",
+        "taskAddress": "BZLEbAfktjGubYEhdRYj2wBhCiPfLoUGa4XEGuEw6mPp",
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "bountyAmount": "1000000",
+        "deadline": "2026-12-08T14:53:28.000Z",
+        "state": "open",
+        "record": {
+          "id": "cmxerf3u6000530fno7m19b84",
+          "title": "Winter v2 evidence rehearsal"
+        }
+      }
+    ]
+  }
+}

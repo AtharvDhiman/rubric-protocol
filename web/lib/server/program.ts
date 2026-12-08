@@ -49,7 +49,9 @@ let cachedIdl: Idl | null = null;
 
 export function loadIdl(): Idl {
   if (cachedIdl) return cachedIdl;
-  for (const candidate of IDL_CANDIDATES) {
+  const override = process.env.RUBRIC_IDL_FILE;
+  const candidates = override ? [path.resolve(override)] : IDL_CANDIDATES;
+  for (const candidate of candidates) {
     try {
       // turbopackIgnore: the path is computed at runtime, so the bundler would
       // otherwise trace the whole project into the serverless output. The IDL
@@ -67,7 +69,7 @@ export function loadIdl(): Idl {
   throw new Error(
     "Rubric IDL not found. Run `anchor build` at the repo root, then " +
       "`npm run sync:idl` from web/. Looked in: " +
-      IDL_CANDIDATES.join(", ")
+      candidates.join(", ")
   );
 }
 

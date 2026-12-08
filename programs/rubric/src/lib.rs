@@ -136,6 +136,15 @@ pub mod rubric {
         instructions::create_task::create_task_handler(ctx, task_id, rubric_hash, bounty_amount, deadline)
     }
 
+    /// Seal the schedule of two funded tasks without pooling their escrows.
+    pub fn seal_milestone_plan(
+        ctx: Context<SealMilestonePlan>,
+        plan_id: u64,
+        milestones: [state::MilestoneTerms; 2],
+    ) -> Result<()> {
+        instructions::seal_milestone_plan::seal_milestone_plan_handler(ctx, plan_id, milestones)
+    }
+
     /// Claim a task by submitting work. The worker signs.
     pub fn submit_work(ctx: Context<SubmitWork>, submission_hash: [u8; 32]) -> Result<()> {
         instructions::submit_work::submit_work_handler(ctx, submission_hash)

@@ -7,6 +7,9 @@ pub const CONFIG_SEED: &[u8] = b"config";
 /// PDA seed prefix for a `Task` account.
 pub const TASK_SEED: &[u8] = b"task";
 
+pub const MILESTONE_PLAN_SEED: &[u8] = b"milestone_plan";
+pub const MILESTONE_MEMBER_SEED: &[u8] = b"milestone_member";
+
 /// Basis-point denominator. 10_000 bps = 100%.
 pub const BPS_DENOMINATOR: u64 = 10_000;
 

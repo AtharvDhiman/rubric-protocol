@@ -59,7 +59,15 @@ function proof(signer, message, issuedAt) {
   return { signature: bs58.encode(ed25519.sign(new TextEncoder().encode(message), signer.secretKey.slice(0, 32))), issuedAt };
 }
 
-assert.equal(await rpc.getGenesisHash(), "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "Devnet required");
+const local = process.argv.includes("--local-validator");
+const genesis = await rpc.getGenesisHash();
+if (local) {
+  assert.equal(new URL(rpc.rpcEndpoint).hostname, "127.0.0.1", "Use a loopback RPC for local validation");
+  assert.equal(genesis, process.env.RUBRIC_EVIDENCE_LOCAL_GENESIS, "Use the exact test validator genesis");
+  assert(!["EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY"].includes(genesis));
+} else {
+  assert.equal(genesis, "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "Devnet required");
+}
 assert.equal(app.hostname, "127.0.0.1", "Run the isolated app on loopback");
 const poster = signer("poster");
 const worker = signer("worker");
@@ -101,7 +109,7 @@ const unit = 1_000_000n;
 const fee = unit * BigInt(settings.feeBps) / 10_000n;
 const posterTokens = await balance(poster.publicKey);
 console.log(JSON.stringify({
-  cluster: "devnet",
+  cluster: local ? "local-validator" : "devnet",
   slot: await rpc.getSlot(),
   program: programId.toBase58(),
   mint: mint.toBase58(),
@@ -136,9 +144,10 @@ const clauses = [
 const notes = "Run the same check on both CSVs to see that a missing column cannot be excused by public notes.";
 const workerAddress = worker.publicKey.toBase58();
 const reviewerAddress = reviewer.publicKey.toBase58();
+const creatorAddress = poster.publicKey.toBase58();
+const scenarios = [];
 
 for (const shouldPass of [true, false]) {
-  const creatorAddress = poster.publicKey.toBase58();
   const deadline = Math.floor(Date.now() / 1000) + 3600;
   const draft = await post("/api/tasks", {
     title, clauses, creatorAddress, deadline, category: "Content", mint: mint.toBase58(), bountyAmount: unit.toString(),
@@ -146,12 +155,6 @@ for (const shouldPass of [true, false]) {
   const taskId = new BN(draft.taskId);
   const task = pda(Buffer.from("task"), poster.publicKey.toBuffer(), taskId.toArrayLike(Buffer, "le", 8));
   const escrow = ata(task);
-  const workerAta = ata(worker.publicKey);
-  const before = {
-    poster: await balance(poster.publicKey),
-    worker: await balance(worker.publicKey),
-    fee: await balance(feeDestination),
-  };
   assert.equal(draft.rubricHash, hashRubricHex({ title, clauses }));
 
   const seal = await posterProgram.methods.createTask(taskId, Array.from(fromHex(draft.rubricHash)), new BN(unit.toString()), new BN(deadline))
@@ -160,7 +163,45 @@ for (const shouldPass of [true, false]) {
   const confirm = (signature, kind) => post("/api/tasks/confirm", { id: draft.id, signature, kind });
   assert.equal((await confirm(seal, "create")).state, "OPEN");
   assert.equal(await balance(task), unit);
+  scenarios.push({ shouldPass, draft, taskId, deadline, seal, confirm, task, escrow });
+}
 
+if (process.argv.includes("--prepare-only")) {
+  console.log("OPEN_TASKS", JSON.stringify(scenarios.map(({ draft, task, seal }) => ({ record: draft.id, task: task.toBase58(), seal }))));
+  process.exit(0);
+}
+
+let plan;
+async function milestoneReceipt() {
+  const response = await fetch(new URL(`/api/v1/milestone-plans/${plan.toBase58()}`, app), { signal: AbortSignal.timeout(15_000) });
+  const body = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(body));
+  return body.plan;
+}
+
+if (process.argv.includes("--milestones")) {
+  const planId = new BN(Date.now());
+  plan = pda(Buffer.from("milestone_plan"), poster.publicKey.toBuffer(), planId.toArrayLike(Buffer, "le", 8));
+  const [first, second] = scenarios;
+  const walletPlan = await posterProgram.methods.sealMilestonePlan(planId, scenarios.map(({ taskId, deadline, draft }) => ({
+    taskId, deadline: new BN(deadline), rubricHash: Array.from(fromHex(draft.rubricHash)), bountyAmount: new BN(unit.toString()),
+  }))).accounts({
+    creator: poster.publicKey, config, plan,
+    firstTask: first.task, firstEscrow: first.escrow, firstMember: pda(Buffer.from("milestone_member"), first.task.toBuffer()),
+    secondTask: second.task, secondEscrow: second.escrow, secondMember: pda(Buffer.from("milestone_member"), second.task.toBuffer()),
+    systemProgram: SystemProgram.programId,
+  }).rpc();
+  const receipt = await milestoneReceipt();
+  assert.equal(receipt.totalBounty, (unit * 2n).toString());
+  assert.deepEqual(receipt.milestones.map(({ state }) => state), ["open", "open"]);
+  console.log("PLAN", JSON.stringify({ address: plan.toBase58(), signature: walletPlan, total: receipt.totalBounty }));
+}
+
+for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
+  const workerAta = ata(worker.publicKey);
+  const before = {
+    poster: await balance(poster.publicKey), worker: await balance(worker.publicKey), fee: await balance(feeDestination),
+  };
   const csv = shouldPass ? goodCsv : "id,result\n1,done\n";
   const artifacts = [encodeArtifact("results.csv", new TextEncoder().encode(csv))];
   if (license) {
@@ -232,11 +273,15 @@ for (const shouldPass of [true, false]) {
   const account = await posterProgram.account.task.fetch(task);
   assert.equal(toHex(Uint8Array.from(account.verdict.reasoningHash)), hashVerdictHex(ruling.verdict));
   assert.equal(await rpc.getAccountInfo(escrow), null);
-  assert.equal(await balance(poster.publicKey), before.poster - (shouldPass ? unit : 0n));
+  assert.equal(await balance(poster.publicKey), before.poster + (shouldPass ? 0n : unit));
   assert.equal(await balance(worker.publicKey), before.worker + (shouldPass ? unit - fee : 0n));
   assert.equal(await balance(feeDestination), before.fee + (shouldPass ? fee : 0n));
   const replay = await decide(shouldPass, 409);
   assert(replay.error);
+  if (plan) {
+    assert.deepEqual((await milestoneReceipt()).milestones.map(({ state }) => state), shouldPass ? ["settled", "open"] : ["settled", "refunded"]);
+    if (shouldPass) assert.equal(await balance(scenarios[1].task), unit);
+  }
   console.log("PROVED", JSON.stringify({
     case: shouldPass ? "payout" : "refund", evidenceVersion: verified.evidence.version,
     task: task.toBase58(), record: draft.id, seal, submitted, settlement: ruling.signature,

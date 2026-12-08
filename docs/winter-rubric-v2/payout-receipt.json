@@ -1,0 +1,135 @@
+{
+  "network": "local validator",
+  "plan": "5YfWiXdkFbHJuhfbRjkwmfcEaM2eUfT8xcd6DzQJPZK5",
+  "case": "payout",
+  "evidenceVersion": 2,
+  "task": "5FYoi9tRX4nDNMf6EzYgx17uzV83twQyTtDJQNicMQ4g",
+  "record": "cmxerb1hp000230fnbgtsoxky",
+  "seal": "5YBp74EtrTNxZq6SMiEHVm1wuHYgZyTyy9nsSsSLnqTiMmyTUBVN6JRPaWJEqMtEZwHQjxfYqSzr2p2LX2i4ZYCX",
+  "submitted": "4J96r9yXHWydrdkGk1QDxjBjtjqpjDqAckPJ2ynAKjMeT9F6XZY6CTmMRazfjxkN1fMeP8BaBZNFZ8pQbf74f13m",
+  "settlement": "2NWQQ4TCrKEZbvcxr21z3yRrqqXJ4R9YFtxGTyW8Ka3DHzwkf9No7kqzVdktBdt2cWheh4Gg28ixe2CKXTaqpoEa",
+  "reasoningHash": "c82c4ace3ae7474450714a4aed966d413c2b8622c04f520c5e9a563d18c1b97a",
+  "evidenceHash": "5dd970f896608715f49471dce790cdab906b76d8d15627d4192d6b956e504be6",
+  "testUnitsToWorker": "980000",
+  "testUnitsToPoster": "0",
+  "feeTestUnits": "20000",
+  "state": "SETTLED",
+  "rubric": {
+    "title": "Winter v2 evidence rehearsal",
+    "clauses": [
+      "[evidence:v1] CSV results.csv rows>=2 columns=id,status",
+      "[evidence:v1] SHA256 results.csv d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+      "[evidence:v2] PDF report.pdf contains \"Acceptance summary\"",
+      "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE",
+      "The public notes name one reproducible lesson from the verification."
+    ]
+  },
+  "verdict": {
+    "model": "human:5yCYYzYDnn3aDyC7HMYYgs7s6LC38aeA3hPY1vcXhJVM",
+    "clauses": [
+      {
+        "index": 0,
+        "passed": true,
+        "reason": "2 data rows (minimum 2). All required columns found."
+      },
+      {
+        "index": 1,
+        "passed": true,
+        "reason": "The exact file bytes match the sealed SHA-256."
+      },
+      {
+        "index": 2,
+        "passed": true,
+        "reason": "The required phrase appears on page 2."
+      },
+      {
+        "index": 3,
+        "passed": true,
+        "reason": "The submitted file matches the pinned GitHub bytes."
+      },
+      {
+        "index": 4,
+        "passed": true,
+        "reason": "The notes describe how to reproduce the CSV comparison."
+      }
+    ],
+    "outcome": "approved",
+    "summary": "Reviewed the sealed evidence and its public notes.",
+    "approved": true,
+    "evidence": {
+      "version": 2,
+      "findings": [
+        {
+          "file": "results.csv",
+          "kind": "csv",
+          "rows": 2,
+          "bytes": 24,
+          "index": 0,
+          "method": "measured",
+          "passed": true,
+          "reason": "2 data rows (minimum 2). All required columns found.",
+          "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+          "expected": "At least 2 data rows and headers id, status",
+          "observed": "2 data rows (minimum 2). All required columns found.",
+          "missingColumns": []
+        },
+        {
+          "file": "results.csv",
+          "kind": "sha256",
+          "bytes": 24,
+          "index": 1,
+          "method": "measured",
+          "passed": true,
+          "reason": "The exact file bytes match the sealed SHA-256.",
+          "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+          "expected": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+          "observed": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8"
+        },
+        {
+          "file": "report.pdf",
+          "kind": "pdf",
+          "page": 2,
+          "bytes": 881,
+          "index": 2,
+          "method": "extracted",
+          "passed": true,
+          "reason": "The required phrase appears on page 2.",
+          "sha256": "bafbf911acdb6d7aa4234b47fb512ec4c825e3c041df041a66c3422144ef9ace",
+          "excerpt": "Acceptance summary: fixture delivered.",
+          "expected": "Acceptance summary",
+          "observed": "Acceptance summary: fixture delivered."
+        },
+        {
+          "file": "LICENSE",
+          "kind": "github",
+          "bytes": 1069,
+          "index": 3,
+          "method": "measured",
+          "passed": true,
+          "reason": "The submitted file matches the pinned GitHub bytes.",
+          "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+          "source": {
+            "url": "https://github.com/AtharvDhiman/rubric-protocol/blob/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE",
+            "path": "LICENSE",
+            "commit": "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea",
+            "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+            "retrievedAt": "2026-12-08T13:50:20.749Z"
+          },
+          "expected": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+          "observed": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b"
+        }
+      ],
+      "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+      "submissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d"
+    },
+    "confidence": 100,
+    "clauseCount": 5,
+    "reviewProof": {
+      "issuedAt": "2026-12-08T13:50:23.857Z",
+      "signature": "3davqHgxAEYQ1PjTyPXG5S7tZWvApPAHmpt916dDDX3EcH2Ru2rQx7sPQgspKNj2VB6Kx6mR7Jk9yGR9VQN1cBB8",
+      "decisionHash": "b2f5da863b639de2a28e3791bbb81a6027c739acc34411cb02e2c0a33509124a",
+      "evidenceHash": "5dd970f896608715f49471dce790cdab906b76d8d15627d4192d6b956e504be6"
+    },
+    "rubricTitle": "Winter v2 evidence rehearsal"
+  }
+}

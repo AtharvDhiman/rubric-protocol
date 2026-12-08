@@ -1,0 +1,39 @@
+{
+  "network": "local validator",
+  "seal": "29CPsFRcXTTwufyGaoRfuwyCXffJJD334VN8aMGNEywiS8fLkgCDcH5ZaeRjAJGtecfFxX4cWDP43aDad2ktayMa",
+  "cluster": "localnet",
+  "plan": {
+    "version": 1,
+    "address": "5YfWiXdkFbHJuhfbRjkwmfcEaM2eUfT8xcd6DzQJPZK5",
+    "planId": "1796737819154",
+    "creator": "26dYZHpUuQ2DUtVUy6JHofapocvjW8GUuWyxcvXZxmuD",
+    "mint": "36XVqxP6bGpFe4Y1YB9eW7Fdq36FQ72nyGFSEs925zEH",
+    "totalBounty": "2000000",
+    "milestones": [
+      {
+        "taskId": "57000847",
+        "taskAddress": "5FYoi9tRX4nDNMf6EzYgx17uzV83twQyTtDJQNicMQ4g",
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "bountyAmount": "1000000",
+        "deadline": "2026-12-08T14:50:18.000Z",
+        "state": "settled",
+        "record": {
+          "id": "cmxerb1hp000230fnbgtsoxky",
+          "title": "Winter v2 evidence rehearsal"
+        }
+      },
+      {
+        "taskId": "70609976",
+        "taskAddress": "DYAFDzZUijWMoyrZBAww1rRADwxAqqMKGoc55LMdjfuZ",
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "bountyAmount": "1000000",
+        "deadline": "2026-12-08T14:50:18.000Z",
+        "state": "refunded",
+        "record": {
+          "id": "cmxerb1rg000330fny6lecgoi",
+          "title": "Winter v2 evidence rehearsal"
+        }
+      }
+    ]
+  }
+}

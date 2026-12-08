@@ -31,9 +31,15 @@ cd web
 npx tsx scripts/draft-evidence-rubric.mts /path/to/brief.txt
 ```
 
+## Link two milestones
+
+Use the milestone-enabled program on a dedicated test deployment. Build its IDL and set `RUBRIC_IDL_FILE` to that absolute path, `NEXT_PUBLIC_PROGRAM_ID` to its address, and `NEXT_PUBLIC_RUBRIC_MILESTONES=1`. Create and fund two open tasks from the same poster wallet. In **Milestone escrow**, enter the two record IDs from their task URLs, check the exact criteria, amounts and deadlines, and sign. The program verifies both funded token accounts and seals the plan and both membership records in one transaction. Membership is permanent and a task can be linked to only one plan.
+
+The initial version supports two milestones per plan. Funding occurs when the individual tasks are created. Sealing the plan groups those funded escrows without moving tokens. Each task retains its own payout, fee, deadline and reclaim rules. The plan's current task states come from the chain. `GET /api/v1/milestone-plans/<plan-address>` serves the same plan as JSON, including the cluster, immutable terms in base units, and available links to the individual records.
+
 ## Compatibility and verification
 
-This slice requires no Prisma migration or program upgrade. Use Node 22.13 or newer for PDF.js. Set `RUBRIC_EVIDENCE_AI=0` to disable Gemini while retaining the manual workflow. Roll back the app before offering v2 tasks to workers, or retain the v2 reviewer until already sealed v2 tasks settle or reach the existing reclaim window.
+The evidence changes require no program upgrade. The milestone instruction adds two account types and preserves the existing Task, Config and Limits layouts. Neither workflow requires a Prisma migration. Keep the public deployment separate. Use Node 22.13 or newer for PDF.js. Set `RUBRIC_EVIDENCE_AI=0` to turn off Gemini. Use `NEXT_PUBLIC_RUBRIC_MILESTONES=0` to hide milestone creation. Keep the v2 reviewer available for already sealed v2 tasks until they settle or reach the reclaim window.
 
 ```sh
 cd web
@@ -43,4 +49,57 @@ npm run lint -- --ignore-pattern '.claude/worktrees/**'
 npm run build
 ```
 
-The HTTP test fixtures replace model responses and GitHub network responses. The PDF fixtures are generated PDFs and exercise the actual extraction worker. The review tests use real wallet signatures against simulated database and on-chain state. The browser and network rehearsal results are recorded separately from these tests.
+The baseline web run passed 936 tests. The latest web run passed 968 with seven live-provider skips. Type checking, production build and lint passed with the command above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The tests simulate Gemini and GitHub responses, run the actual PDF extraction worker on generated PDF fixtures, and use real reviewer wallet signatures with simulated database and chain state.
+
+The Anchor suite ran against a fresh Agave 4.3.2 validator with disposable wallets and SPL test tokens. The `sBPFv3` default build passed 51 tests and skipped two cases reserved for `short-grace`. The `short-grace` build passed all 53. The new cases verify exact fee rounding, one winning transaction among concurrent settlement requests, concurrent attempts to reuse a milestone, rollback of a rejected plan, and an expired second milestone being reclaimed after the first milestone paid.
+
+```sh
+# Run against a disposable validator with the test program deployed upgradeable.
+ANCHOR_PROVIDER_URL=http://127.0.0.1:8899 ANCHOR_WALLET=/path/to/disposable-admin.json \
+  npx ts-mocha -p tsconfig.json -t 1000000 tests/rubric.ts
+```
+
+## App rehearsal and screenshots
+
+Use the wallet and mint setup from the [original rehearsal](winter-evidence.md#verify-the-upgrade). For a local validator, launch the app in development mode with `NEXT_PUBLIC_SOLANA_CLUSTER=localnet`, a loopback `NEXT_PUBLIC_RPC_URL`, and `RUBRIC_EVIDENCE_LOCAL_GENESIS` equal to the validator's actual genesis hash. That override is accepted only in development against a loopback RPC with the pinned genesis. Set `EVIDENCE_IDL` to the isolated IDL and run from `web/`:
+
+```sh
+npx tsx scripts/evidence-devnet.mjs --local-validator --v2 --milestones --initialize
+```
+
+Omit `--initialize` once the isolated config and limits exist. Add `--prepare-only` to create two funded records for the browser workflow. For a separately funded Devnet rehearsal, omit `--local-validator` and use the actual Devnet genesis and dedicated deployment.
+
+The successful app rehearsal used a disposable local validator, a fresh PostgreSQL database, a generated PDF and CSV, and a live read of the pinned public GitHub file. The reviewer used a real disposable wallet signature. Gemini was disabled. Each step used the normal task API and signed Solana transactions.
+
+| Milestone | Findings | Final movement |
+| --- | --- | --- |
+| Matching evidence | Two CSV rows, matching digest, PDF phrase on page 2, exact GitHub file bytes | 980,000 test base units to the worker and a 20,000-unit fee. [Signed payout receipt](winter-rubric-v2/payout-receipt.json) |
+| Changed evidence | Missing CSV row and header, digest mismatch, phrase absent, changed GitHub bytes | 1,000,000 test base units returned to the poster with zero fee. [Signed refund receipt](winter-rubric-v2/refund-receipt.json) |
+
+The test checked both escrow closures, the second escrow staying funded after the first payment, a rejected action signature, a stale evidence hash, a contradictory deterministic ruling, terminal replay, and both on-chain reasoning hashes. [Milestone receipt JSON](winter-rubric-v2/milestone-plan.json)
+
+The browser checks covered keyboard activation of the Create actions, the PDF and GitHub citation on a 390px screen, and the refund explanation without horizontal overflow. [Baseline Create at `cfc4ca9`](winter-rubric-v2/create-baseline.jpg) · [Create with v2 rules](winter-rubric-v2/create-v2.jpg) · [Mobile evidence receipt](winter-rubric-v2/mobile-evidence-receipt.jpg) · [Milestone outcomes](winter-rubric-v2/milestone-outcomes.jpg)
+
+The desktop browser also exercised duplicate task rejection, displayed both exact milestone terms, and signed a plan using the repository's Phantom test adapter and a disposable wallet. The validator confirmed the resulting transaction. This exercise exposed a missing browser Buffer method in the shared task PDA encoding. Using `DataView` keeps the little-endian seed identical across browser and Node. [Browser-signed plan](winter-rubric-v2/browser-plan.json)
+
+The first end-to-end run held a valid PDF because bundling changed how PDF.js found its worker module. The fix loads the traced worker from disk with Node. The repeat run recovered the expected page 2 text and verified both settlement paths. The production trace includes the worker and the PDF.js module. The Next.js server measured 697 ms and 818 ms for the two warm verification requests, including local extraction, the live GitHub read, and the database write. These two timings measure the evidence path with Gemini disabled.
+
+The original Devnet rehearsal was rechecked read-only against public RPC. Its payout at slot 530802477 moved 980,000 test base units to the worker and 20,000 to the fee account. Its refund at slot 530802540 returned 1,000,000 test base units to the poster. New v2 and milestone transactions were verified on the local validator. The public Devnet RPC faucet returned HTTP 410, and the programmatic faucet pools checked did not have usable deployment funding. The dedicated v2 binary compiled to sBPFv3. [Historical Devnet payout](https://explorer.solana.com/tx/4gozS5W2HJSSGnjePWtdv49DAQgyAUr415KFz8JtTLkucfZjc86yJarDaAFbTtP6zER39fH2HT6L1J2R84txmzxV?cluster=devnet) · [Historical Devnet refund](https://explorer.solana.com/tx/56nTcXY8wbMgJjEcBVH9QA2oCHpokYcJ5LSxTpqdwqtcQmCqFWEjRf5B2TZdnVmAciJX9BjhNXAz3iGZwirjjjPG?cluster=devnet)
+
+## Evidence API and receipt client
+
+`GET /api/v1/tasks/<record-id>/evidence` returns the indexed review status, sealed rubric and submission digests, clause findings, and the signed verdict when the task was ruled. Pending evidence and expiry refunds may have no terminal reasoning receipt. The endpoint serves the public record and leaves attachments on the existing task API. The milestone route exposes its independent on-chain reads.
+
+From `web/`, run `npx tsx scripts/read-evidence-receipt.mts <app-url> <record-id> [on-chain-reasoning-hash]`. The client reuses the canonical hash implementation and verifies the v2 reviewer signature and claim binding. Supply a hash read independently from the task account to verify the chain commitment. The CLI returned `valid` for both local rehearsal receipts with the independently checked hashes. The exact version 1 format remains verifiable against the published reasoning hash.
+
+## Remaining checklist
+
+| Checklist | Remaining work |
+| --- | --- |
+| 1, 3, 5 | CSV covers rows, headers and exact bytes. Typed value checks need a real acceptance criterion. Images still need dimension checks and any OCR validation. Public website facts need a retrieval policy and private-network, redirect, response-limit, and timeout tests. |
+| 7–8, 25 | Gemini draft validation was exercised with simulated responses. Live drafting and accuracy measurements need a confirmed free-tier project and labeled cases. Independent model assessment and checking roles are pending. |
+| 13–17 | Signed disputes need a settlement gate and a tested expiry policy. Revisions, appeals, notifications, and cross-chain reconciliation monitoring are pending. Existing holds, public verifier health and ordinary reclaim remain available. |
+| 18–24 | Duplicate-artifact flags, agent spending and payment authorization, receipt-based portfolios, and certificates need their own workflows. Current checks cover sealed submission mismatches, missing named files, deterministic checks, private credentials, and signed review. |
+| 26–29 | Historical Devnet movements and local milestone receipts are recorded. The versioned draft, evidence status, receipt, and milestone endpoints have a receipt client and worked example. A v2 transaction analytics screen and signed webhooks are pending. |
+| 30, 33 | Full browser coverage for Submit and Review with a live wallet, a Dispute screen, and fresh public Devnet proof are pending. Local wallet, chain and API proof are recorded above. |
+| 35–36 | [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. Participation needs entrant confirmation. Recording, registration, publication, and submission remain pending. |

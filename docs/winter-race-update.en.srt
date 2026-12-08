@@ -1,0 +1,59 @@
+1
+00:00:00,000 --> 00:00:06,000
+Rubric holds test tokens in escrow.
+A poster seals acceptance criteria before work starts.
+
+2
+00:00:06,000 --> 00:00:14,000
+Our first build could count CSV rows
+and match exact file bytes.
+
+3
+00:00:14,000 --> 00:00:23,000
+This update checks a PDF’s text layer and compares
+a submitted file against a pinned public GitHub commit.
+
+4
+00:00:23,000 --> 00:00:34,000
+The receipt shows the page, excerpt, exact path,
+and digests a reviewer can verify.
+
+5
+00:00:34,000 --> 00:00:43,000
+One thing went wrong. The unit tests passed,
+but the running app bundled the PDF worker differently.
+
+6
+00:00:43,000 --> 00:00:54,000
+A valid document went to manual review. We fixed how
+Node loads the worker and repeated the run through the app.
+
+7
+00:00:54,000 --> 00:01:03,000
+We linked two funded tasks in one signed plan.
+Each has its own escrow.
+
+8
+00:01:03,000 --> 00:01:12,000
+In the local-validator rehearsal, the matching milestone
+paid 0.98 test tokens plus a 0.02 fee.
+
+9
+00:01:12,000 --> 00:01:20,000
+The changed files triggered an independent review
+and a full refund of the second bounty.
+
+10
+00:01:20,000 --> 00:01:29,000
+The reviewer signs the specific evidence receipt.
+The app refuses contradictory rulings and replayed settlements.
+
+11
+00:01:29,000 --> 00:01:36,000
+Both escrows closed, and both published
+reasoning hashes matched the chain.
+
+12
+00:01:36,000 --> 00:01:44,000
+The branch and receipts are public. The case fixtures,
+live GitHub response, and test network are documented.

@@ -126,4 +126,10 @@ pub enum RubricError {
     /// compile-time ceiling the admin cannot exceed.
     #[msg("The limit must be above zero and no more than the hard ceiling.")]
     LimitOutOfRange,
+
+    #[msg("A milestone plan must contain two different tasks.")]
+    DuplicateMilestone,
+
+    #[msg("The funded task does not match the signed milestone terms.")]
+    MilestoneTermsMismatch,
 }

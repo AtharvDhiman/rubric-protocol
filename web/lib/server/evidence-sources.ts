@@ -1,6 +1,7 @@
 import "server-only";
 
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { sha256 } from "@noble/hashes/sha2.js";
 import {
@@ -16,7 +17,9 @@ type PdfObservation =
 
 function readPdf(bytes: Uint8Array, phrase: string): Promise<PdfObservation> {
   return new Promise((resolve) => {
-    const worker = new Worker(path.join(process.cwd(), "lib/server/evidence-pdf-worker.mjs"), {
+    // Let Node load the traced file and PDF.js's sibling worker module from disk.
+    const entry = pathToFileURL(path.join(process.cwd(), "lib/server/evidence-pdf-worker.mjs"));
+    const worker = new Worker(entry, {
       workerData: { bytes, phrase },
       resourceLimits: { maxOldGenerationSizeMb: 64, maxYoungGenerationSizeMb: 16 },
     });

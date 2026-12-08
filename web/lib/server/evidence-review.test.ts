@@ -94,4 +94,18 @@ describe("evidence cluster guard", () => {
     mocks.getGenesisHash.mockRejectedValueOnce(new Error("offline"));
     expect(await evidenceNetworkFailure()).toMatchObject({ status: 503 });
   });
+
+  it("allows an explicit development loopback validator and refuses the same setting in production", async () => {
+    const local = "AzzDt6DYG2B82XJMcigSex9vvHP7fNNuskjAsEjmEaBQ";
+    vi.stubEnv("NEXT_PUBLIC_SOLANA_CLUSTER", "localnet");
+    vi.stubEnv("NEXT_PUBLIC_RPC_URL", "http://127.0.0.1:5888");
+    vi.stubEnv("RUBRIC_EVIDENCE_LOCAL_GENESIS", local);
+    vi.stubEnv("NODE_ENV", "development");
+    mocks.getGenesisHash.mockResolvedValueOnce(local).mockResolvedValueOnce("other-network");
+    expect(await evidenceNetworkFailure()).toBeNull();
+    expect(await evidenceNetworkFailure()).toMatchObject({ status: 403 });
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await evidenceNetworkFailure()).toMatchObject({ status: 403 });
+    expect(mocks.getGenesisHash).toHaveBeenCalledTimes(2);
+  });
 });
