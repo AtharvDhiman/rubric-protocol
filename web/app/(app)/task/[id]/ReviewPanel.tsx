@@ -31,6 +31,8 @@ import {
   decisionHash,
   reviewAuthMessage,
   validateDecision,
+  type ReviewDecision,
+  type ReviewProof,
 } from "@/lib/review";
 
 import type { EvidenceFinding } from "@/lib/evidence";
@@ -38,8 +40,9 @@ import type { EvidenceFinding } from "@/lib/evidence";
 type Choice = "" | "pass" | "fail";
 type Phase = "idle" | "signing" | "submitting" | "done" | "error";
 
-export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
+export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash, dispute }: {
   taskId: string; clauses: string[]; findings?: EvidenceFinding[]; evidenceHash?: string;
+  dispute?: { reviewer: string; submit: (address: string, decision: ReviewDecision, proof: ReviewProof) => Promise<void> };
 }) {
   const router = useRouter();
   const { publicKey, signMessage } = useWallet();
@@ -54,7 +57,7 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!address) return;
+    if (!address || dispute) return;
     let cancelled = false;
     (async () => {
       try {
@@ -68,9 +71,9 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
     return () => {
       cancelled = true;
     };
-  }, [address]);
+  }, [address, dispute]);
 
-  const eligible = checked !== null && checked.address === address && checked.eligible;
+  const eligible = dispute ? address === dispute.reviewer : checked !== null && checked.address === address && checked.eligible;
   if (!eligible) return null;
 
   const busy = phase === "signing" || phase === "submitting";
@@ -122,6 +125,17 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
     }
 
     setPhase("submitting");
+    const proof = { signature: bs58.encode(signature), issuedAt };
+    if (dispute) {
+      try {
+        await dispute.submit(reviewerAddress, parsed.value, proof);
+        setPhase("done");
+      } catch (error) {
+        setPhase("error");
+        setProblem(error instanceof Error ? error.message : "Refresh the dispute status before retrying.");
+      }
+      return;
+    }
     try {
       const response = await fetch(`/api/tasks/${taskId}/review`, {
         method: "POST",
@@ -130,7 +144,7 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
           reviewerAddress,
           decision: parsed.value,
           evidenceHash,
-          proof: { signature: bs58.encode(signature), issuedAt },
+          proof,
         }),
       });
       const body = await response.json().catch(() => null);
@@ -153,7 +167,7 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
   if (phase === "done") {
     return (
       <p role="status" style={{ fontSize: 14, color: "var(--text-2)", marginTop: 32 }}>
-        <strong>Ruling recorded.</strong> It has been published and the escrow has been settled.
+        <strong>Ruling recorded.</strong> {dispute ? "The signed decision is ready for settlement." : "It has been published and the escrow has been settled."}
       </p>
     );
   }
@@ -166,9 +180,9 @@ export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
       <div className="label">REVIEW THIS HELD TASK</div>
       <p style={{ fontSize: 14, color: "var(--text-2)", marginTop: 12 }}>
         You are a reviewer. Rule on each sealed clause below, with a reason. The outcome follows
-        from your rulings: the work is approved only if every clause passes. Your ruling is final,
-        it releases or refunds the escrow, and it is published with your wallet address. A
-        reviewer cannot rule on a task they posted or worked on.
+        from your rulings. Approval requires every clause to pass. {dispute
+          ? "Your wallet records the decision on-chain. Settlement uses that decision before the dispute window closes."
+          : "The signed ruling settles the escrow and is published with your wallet address."}
       </p>
 
       {clauses.map((clause, i) => {

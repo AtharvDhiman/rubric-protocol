@@ -145,6 +145,26 @@ pub mod rubric {
         instructions::seal_milestone_plan::seal_milestone_plan_handler(ctx, plan_id, milestones)
     }
 
+    pub fn initialize_dispute_policy(ctx: Context<InitializeDisputePolicy>, reviewer: Pubkey) -> Result<()> {
+        disputes::initialize_dispute_policy_handler(ctx, reviewer)
+    }
+
+    pub fn open_dispute(ctx: Context<OpenDispute>, reason: String, evidence: String) -> Result<()> {
+        disputes::open_dispute_handler(ctx, reason, evidence)
+    }
+
+    pub fn revise_disputed_work(ctx: Context<ReviseDisputedWork>, revision_hash: [u8; 32]) -> Result<()> {
+        disputes::revise_disputed_work_handler(ctx, revision_hash)
+    }
+
+    pub fn decide_dispute(ctx: Context<DecideDispute>, expected_hash: [u8; 32], approved: bool, reasoning_hash: [u8; 32]) -> Result<()> {
+        disputes::decide_dispute_handler(ctx, expected_hash, approved, reasoning_hash)
+    }
+
+    pub fn settle_dispute(ctx: Context<SettleDispute>) -> Result<()> {
+        disputes::settle_dispute_handler(ctx)
+    }
+
     /// Claim a task by submitting work. The worker signs.
     pub fn submit_work(ctx: Context<SubmitWork>, submission_hash: [u8; 32]) -> Result<()> {
         instructions::submit_work::submit_work_handler(ctx, submission_hash)

@@ -35,6 +35,8 @@ pub enum TaskState {
     Settled,
     /// Rejected or expired: the creator got their money back. Terminal.
     Refunded,
+    /// A participant requested a review of this pending settlement.
+    Disputed,
 }
 
 /// The verifier's ruling, recorded permanently on the task.
@@ -209,4 +211,35 @@ pub struct MilestonePlan {
 pub struct MilestoneMember {
     pub plan: Pubkey,
     pub index: u8,
+}
+
+/// Reviewer originally appointed by the protocol admin on the test deployment.
+#[account]
+#[derive(InitSpace)]
+pub struct DisputePolicy {
+    pub reviewer: Pubkey,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
+pub struct DisputeDecision {
+    pub reviewer: Pubkey,
+    pub approved: bool,
+    pub reasoning_hash: [u8; 32],
+    pub decided_at: i64,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct TaskDispute {
+    pub task: Pubkey,
+    pub opened_by: Pubkey,
+    pub opened_at: i64,
+    pub closes_at: i64,
+    #[max_len(240)]
+    pub reason: String,
+    #[max_len(320)]
+    pub evidence: String,
+    pub original_hash: [u8; 32],
+    pub revision_hash: Option<[u8; 32]>,
+    pub decision: Option<DisputeDecision>,
 }

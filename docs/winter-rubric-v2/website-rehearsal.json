@@ -1,0 +1,83 @@
+{
+  "network": "local-validator",
+  "cases": [
+    {
+      "transactionProof": {
+        "case": "payout",
+        "evidenceVersion": 2,
+        "task": "DtjzDpF4JwA6sv9N2GiX7yMi2Kkz2whvRUCJECPkFxEt",
+        "record": "cmxewpli50004i0fnsrp8sr4p",
+        "seal": "4sMgxUU82A8wx1whUnjsf1XZJYdB6Z6kBek92kdK9cGttaoAm6TCJJ1unWoStQ2AySy6EcTdrsrZcxDd5cQ9cwna",
+        "submitted": "4FZdUT1GLhohKPWAd42vWY8L34j3Wc2wmVaEkZ1s9c3C4n6zPtqdeLsy69joxgCJYoReBXWzmfWQu6SwLP1GpqTa",
+        "settlement": "4mqMz9ABaaGkLsVhTshackZ2fzvNxtTUDqDDQfNsHiQQWdTHmyFhEu6buRE5hc6MDpT58N5iff5gBmmAj1Unhbry",
+        "reasoningHash": "768025bd4d86d04d1a903446368eccd755e379391ebdecb0524921d70b0046ea",
+        "evidenceHash": "1356806794cde5b73508bd6ef9240d5f25dac175b154f605ab9fa92848c560cd",
+        "testUnitsToWorker": "980000",
+        "testUnitsToPoster": "0",
+        "feeTestUnits": "20000"
+      },
+      "websiteFinding": {
+        "file": "website.txt",
+        "kind": "web",
+        "bytes": 41,
+        "index": 4,
+        "method": "extracted",
+        "passed": true,
+        "reason": "The page title matches the sealed text.",
+        "sha256": "7630c14a6e2b99f60f929f47c0d0c1e6d432d468c8db37ce6131ae31d18229c2",
+        "source": {
+          "url": "https://www.iana.org/help/example-domains",
+          "sha256": "14606de099449aebac4a23e6810b6a300f57e78c858ed56f726df36ee6e29cf8",
+          "retrievedAt": "2026-12-08T16:21:40.384Z"
+        },
+        "expected": "Example Domains",
+        "observed": "Example Domains"
+      },
+      "reviewProof": {
+        "issuedAt": "2026-12-08T16:21:48.416Z",
+        "signature": "xJucdhCJQoitU6kySXrV14gqHLaPCKWgKs95hQWxgTZ9UoboDkrLNNrF9jVZ6WiQvYCGtLdsNcpeANXgfwJ1rBA",
+        "decisionHash": "0c2b66d1425ddae1ad5c724dae7b898cd2bfaff96f7b11dd7e1e466ea5d665d5",
+        "evidenceHash": "1356806794cde5b73508bd6ef9240d5f25dac175b154f605ab9fa92848c560cd"
+      }
+    },
+    {
+      "transactionProof": {
+        "case": "refund",
+        "evidenceVersion": 2,
+        "task": "6tmj25BriMEMwSZfy38ZMBtGVupM759ruzcwn4LW41LS",
+        "record": "cmxewpmhs0005i0fnmmcu7prt",
+        "seal": "GUXGRuND4VDuSvTFB8JQWP8tAYs63MZ5knunxmdcqpmVkNN3shyKtuB7BiAwaDHyNjN1seK1icGupo58rRc27Jy",
+        "submitted": "4ArNnUvbvopdgU9VQK8vtikVPxPm2RjhbFpGmVQF3BohyPMcTDN9FR1NDdARFCd14CbQw9742UBQiCkex7LKCgg3",
+        "settlement": "3GNkuWpEarASPHP7VitEbyRx8gVa1RxmQtJCJhsEj3PGarNtQsS17aMQ6kHtPDzD5DFCCLgb7yuuNq8bAZFekk44",
+        "reasoningHash": "c80cd9e6720ca1fbd8757c480e620ea7c7bececb0547cf2ef1b3c78a0ca042b3",
+        "evidenceHash": "479331c8e79a97ca084b305524a32a8a6fa23343f7243133bcd89cfb4e29b288",
+        "testUnitsToWorker": "0",
+        "testUnitsToPoster": "1000000",
+        "feeTestUnits": "0"
+      },
+      "websiteFinding": {
+        "file": "website.txt",
+        "kind": "web",
+        "bytes": 41,
+        "index": 4,
+        "method": "extracted",
+        "passed": true,
+        "reason": "The page title matches the sealed text.",
+        "sha256": "7630c14a6e2b99f60f929f47c0d0c1e6d432d468c8db37ce6131ae31d18229c2",
+        "source": {
+          "url": "https://www.iana.org/help/example-domains",
+          "sha256": "14606de099449aebac4a23e6810b6a300f57e78c858ed56f726df36ee6e29cf8",
+          "retrievedAt": "2026-12-08T16:21:50.166Z"
+        },
+        "expected": "Example Domains",
+        "observed": "Example Domains"
+      },
+      "reviewProof": {
+        "issuedAt": "2026-12-08T16:21:50.554Z",
+        "signature": "5DQCU1C9h1WGmJQM9bwySr4kkqAiot5kSpSasYekMvaaMQbNZd1rFJ6AvQFB4sYpPXzCNgXxgmJN2FdDzgNiE1K2",
+        "decisionHash": "512f57031f633aae49ddafdc534051a3b3684300400175269d72d0b18548e075",
+        "evidenceHash": "479331c8e79a97ca084b305524a32a8a6fa23343f7243133bcd89cfb4e29b288"
+      }
+    }
+  ]
+}

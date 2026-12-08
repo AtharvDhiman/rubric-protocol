@@ -10,6 +10,8 @@ import {
 } from "../evidence";
 import { normalizeText, toHex } from "../hash";
 import { readPngDimensions } from "./evidence-png";
+import { observeWebsite } from "./evidence-website";
+import { publicWebsiteUrl } from "../website-url";
 
 type PdfObservation =
   | { kind: "found"; page: number; excerpt: string }
@@ -66,6 +68,24 @@ async function readPinnedFile(url: string): Promise<Uint8Array> {
 }
 
 type GithubCheck = Extract<ExtendedEvidenceCheck, { kind: "github" }>;
+type WebsiteCheck = Extract<ExtendedEvidenceCheck, { kind: "web" }>;
+
+async function websiteFinding(check: WebsiteCheck, finding: ExtendedClauseEvidence, bytes?: Uint8Array): Promise<ExtendedClauseEvidence> {
+  const source = { url: check.url };
+  if (!bytes) return { ...finding, source };
+  const reference = new TextDecoder().decode(bytes).trim();
+  if (publicWebsiteUrl(reference)?.href !== check.url) {
+    const reason = "The uploaded reference does not match the sealed website URL.";
+    return { ...finding, source, reason, observed: reference.slice(0, 180) };
+  }
+  const result = await observeWebsite(check.url);
+  if (!result.ok) return { ...finding, source, passed: null, reason: result.reason, observed: result.reason };
+  const passed = result.title === check.title;
+  const observed = result.title;
+  const reason = passed ? "The page title matches the sealed text." : observed
+    ? "The page title differs from the sealed text." : "The HTML head has no title text.";
+  return { ...finding, passed, observed, reason, source: { ...source, retrievedAt: result.retrievedAt, sha256: result.sha256 } };
+}
 
 async function githubFinding(check: GithubCheck, finding: ExtendedClauseEvidence): Promise<ExtendedClauseEvidence> {
   const { owner, repository, commit, path: filePath } = check;
@@ -104,8 +124,9 @@ export async function inspectExtendedEvidence(clauses: string[], submission: str
     const missing = parsed.ok ? "The named evidence file is missing." : "The sealed submission is not a valid evidence packet.";
     const finding: ExtendedClauseEvidence = {
       index, kind: check.kind, file: check.file, passed: false,
-      method: check.kind === "pdf" ? "extracted" : "measured",
+      method: check.kind === "pdf" || check.kind === "web" ? "extracted" : "measured",
       expected: check.kind === "pdf" ? check.text : check.kind === "png" ? `${check.width} × ${check.height} px`
+        : check.kind === "web" ? check.title
         : `The bytes at ${check.path} in commit ${check.commit}`,
       observed: bytes ? "File received." : missing,
       reason: bytes ? "File received." : missing,
@@ -113,6 +134,8 @@ export async function inspectExtendedEvidence(clauses: string[], submission: str
     };
     if (check.kind === "github") {
       findings.push(await githubFinding(check, finding));
+    } else if (check.kind === "web") {
+      findings.push(await websiteFinding(check, finding, bytes));
     } else if (check.kind === "png" && bytes) {
       const dimensions = readPngDimensions(bytes);
       if (dimensions) {

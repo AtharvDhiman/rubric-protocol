@@ -706,6 +706,106 @@ describe("rubric", () => {
     assert.equal(await balanceOf(escrowFor(thirdTask)), 3 * ONE_USDC);
   });
 
+  describe("dispute review before settlement", () => {
+    const reviewer = Keypair.generate();
+    const policy = derived(Buffer.from("dispute_policy"));
+    const disputeFor = (task: PublicKey) => derived(Buffer.from("task_dispute"), task.toBuffer());
+
+    function open(task: PublicKey, signer = worker, evidence = "See the sealed delivery and acceptance test.") {
+      return program.methods.openDispute("Check the test result", evidence).accounts({
+        task, config: configPda, policy, participant: signer.publicKey,
+        dispute: disputeFor(task), systemProgram: SystemProgram.programId,
+      }).signers([signer]).rpc();
+    }
+
+    function decide(task: PublicKey, hash: number[], signer = reviewer) {
+      return program.methods.decideDispute(hash, true, REASONING_HASH).accounts({
+        task, config: configPda, policy, reviewer: signer.publicKey, dispute: disputeFor(task),
+      }).signers([signer]).rpc();
+    }
+
+    function settle(task: PublicKey, signer = verifier) {
+      return program.methods.settleDispute().accounts({ dispute: disputeFor(task), settlement: {
+        verifier: signer.publicKey, config: configPda, task, mint, escrow: escrowFor(task),
+        worker: worker.publicKey, workerTokenAccount: workerAta, creator: creator.publicKey,
+        creatorTokenAccount: creatorAta, feeDestination: feeDestination.publicKey,
+        feeDestinationTokenAccount: feeAta, tokenProgram: TOKEN_PROGRAM_ID,
+      }}).signers([signer]).rpc();
+    }
+
+    before(async () => {
+      const init = (signer: Keypair, address = reviewer.publicKey) => program.methods.initializeDisputePolicy(address).accounts({
+        admin: signer.publicKey, config: configPda, policy, systemProgram: SystemProgram.programId,
+      }).signers([signer]).rpc();
+      await expectError(init(attacker), "NotAdmin");
+      await expectError(init(admin, verifier.publicKey), "DisputeReviewerConflict");
+      await init(admin);
+    });
+
+    it("pauses just the selected milestone and settles the revision only on the appointed wallet's ruling", async () => {
+      const { task: first } = await createTask({ bounty: ONE_USDC });
+      const { task: second } = await createTask({ bounty: 2 * ONE_USDC });
+      await (await planCall(first, second)).build().rpc();
+      await submitWork(first);
+      await submitWork(second);
+      await expectError(open(first, attacker), "NotDisputeParticipant");
+      await expectError(open(first, worker, " "), "InvalidDisputeEvidence");
+      assert.isNull(await connection.getAccountInfo(disputeFor(first)));
+      await open(first);
+      await expectFailure(open(first, creator));
+      await expectError(verdictCall(first, true, 100).rpc(), "InvalidState");
+      await expectError(settle(first), "InvalidState");
+      await verdictCall(second, true, 100).rpc();
+      assert.equal(await balanceOf(escrowFor(first)), ONE_USDC);
+      assert.isNull(await connection.getAccountInfo(escrowFor(second)));
+
+      const revisionHash = Array.from({ length: 32 }, (_, i) => 254 - i);
+      const revise = (hash: number[], signer = worker) => program.methods.reviseDisputedWork(hash).accounts({
+        task: first, dispute: disputeFor(first), worker: signer.publicKey,
+      }).signers([signer]).rpc();
+      await expectError(revise(revisionHash, creator), "WorkerMismatch");
+      await expectError(revise(SUBMISSION_HASH), "DuplicateSubmission");
+      await revise(revisionHash);
+      await expectError(revise(REASONING_HASH), "InvalidState");
+      await expectError(decide(first, revisionHash, verifier), "NotDisputeReviewer");
+      await expectError(decide(first, SUBMISSION_HASH), "DisputeSubmissionChanged");
+      await decide(first, revisionHash);
+      await expectFailure(decide(first, revisionHash));
+      await expectError(settle(first, attacker), "NotVerifierAuthority");
+      const before = await balanceOf(workerAta);
+      await settle(first);
+      assert.equal(await balanceOf(workerAta) - before, 980_000);
+      const record = await program.account.task.fetch(first);
+      const dispute = await program.account.taskDispute.fetch(disputeFor(first));
+      assert.deepEqual(record.rubricHash, RUBRIC_HASH);
+      assert.deepEqual(record.submissionHash, SUBMISSION_HASH);
+      assert.deepEqual(record.verdict.reasoningHash, REASONING_HASH);
+      assert.deepEqual(dispute.originalHash, SUBMISSION_HASH);
+      assert.deepEqual(dispute.revisionHash, revisionHash);
+      assert.isNull(await connection.getAccountInfo(escrowFor(first)));
+      await expectFailure(settle(first));
+    });
+
+    (process.env.RUBRIC_SHORT_GRACE === "1" ? it : it.skip)("reclaims an unresolved dispute at the original grace deadline", async () => {
+      const { task } = await createTask({ bounty: ONE_USDC, deadlineOffsetSeconds: 4 });
+      await submitWork(task);
+      await open(task, creator);
+      const record = await program.account.taskDispute.fetch(disputeFor(task));
+      const claim = () => program.methods.reclaimExpired().accounts({
+        creator: creator.publicKey, task, mint, escrow: escrowFor(task),
+        creatorTokenAccount: creatorAta, tokenProgram: TOKEN_PROGRAM_ID,
+      }).signers([creator]).rpc();
+      await expectError(claim(), "DeadlineNotPassed");
+      await sleep(Math.max(0, record.closesAt.toNumber() * 1000 - Date.now()) + 2500);
+      await expectError(decide(task, SUBMISSION_HASH), "DisputeWindowClosed");
+      const before = await balanceOf(creatorAta);
+      await claim();
+      assert.equal(await balanceOf(creatorAta) - before, ONE_USDC);
+      assert.isNull(await connection.getAccountInfo(escrowFor(task)));
+      await expectFailure(open(task));
+    });
+  });
+
   // =========================================================================
   // ATTACK / EDGE CASES - these must fail, with the right error
   // =========================================================================

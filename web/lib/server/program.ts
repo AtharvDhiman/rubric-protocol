@@ -38,6 +38,7 @@ import {
   TOKEN_PROGRAM_ID,
 } from "../solana";
 import { selectVerifierKeypair } from "./verifier-keypair";
+import { taskDisputePda } from "../disputes";
 
 /** Where `npm run sync:idl` puts the built IDL, and the raw build location. */
 const IDL_CANDIDATES = [
@@ -182,7 +183,7 @@ interface RawTaskAccount {
   bountyAmount: { toString(): string };
   deadline: { toString(): string };
   state: Record<string, unknown>;
-  verdict: { approved: boolean; confidence: number } | null;
+  verdict: { approved: boolean; confidence: number; reasoningHash: number[] } | null;
 }
 
 /** Anchor's `program.account` namespace is keyed by account name at runtime. */
@@ -241,6 +242,7 @@ export type OnChainTaskState =
   | "submitted"
   | "settled"
   | "refunded"
+  | "disputed"
   | "unknown";
 
 export interface OnChainTask {
@@ -256,6 +258,7 @@ export interface OnChainTask {
   state: OnChainTaskState;
   approved: boolean | null;
   confidence: number | null;
+  reasoningHashHex?: string;
 }
 
 function bytesToHex(bytes: number[] | Uint8Array): string {
@@ -266,7 +269,7 @@ function bytesToHex(bytes: number[] | Uint8Array): string {
 
 function readState(state: Record<string, unknown>): OnChainTaskState {
   const key = Object.keys(state ?? {})[0];
-  if (key === "open" || key === "submitted" || key === "settled" || key === "refunded") {
+  if (key === "open" || key === "submitted" || key === "settled" || key === "refunded" || key === "disputed") {
     return key;
   }
   return "unknown";
@@ -306,6 +309,7 @@ export async function fetchTask(
     state: readState(account.state),
     approved: account.verdict ? account.verdict.approved : null,
     confidence: account.verdict ? account.verdict.confidence : null,
+    reasoningHashHex: account.verdict ? bytesToHex(account.verdict.reasoningHash) : undefined,
   };
 }
 
@@ -371,6 +375,7 @@ export async function sendVerdict(params: {
   approved: boolean;
   confidence: number;
   reasoningHash: Uint8Array;
+  dispute?: boolean;
 }): Promise<string> {
   const config = await fetchConfig();
 
@@ -390,13 +395,7 @@ export async function sendVerdict(params: {
   const task = taskPda(params.creator, params.taskId);
   const verifier = signer.publicKey;
 
-  return await program.methods
-    .submitVerdict(
-      params.approved,
-      params.confidence,
-      Array.from(params.reasoningHash)
-    )
-    .accounts({
+  const settlement = {
       verifier,
       config: configPda(),
       task,
@@ -412,8 +411,11 @@ export async function sendVerdict(params: {
         config.feeDestination
       ),
       tokenProgram: TOKEN_PROGRAM_ID,
-    })
-    .preInstructions(
+    };
+  const tx = params.dispute
+    ? program.methods.settleDispute().accounts({ settlement, dispute: taskDisputePda(task, program.programId) })
+    : program.methods.submitVerdict(params.approved, params.confidence, Array.from(params.reasoningHash)).accounts(settlement);
+  return await tx.preInstructions(
       ataPreInstructions(verifier, params.mint, [
         params.worker,
         params.creator,

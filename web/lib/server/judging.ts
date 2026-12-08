@@ -93,6 +93,7 @@ export async function prepareRuling(
     return fail(409, { error: "This task is already terminal on-chain.", state: onChain.state });
   }
   if (onChain.state !== "submitted") {
+    if (onChain.state === "disputed") return fail(409, { code: "DISPUTED", error: "On-chain dispute review pauses this task's ordinary settlement." });
     return fail(409, {
       error: `Task is ${onChain.state} on-chain; only a submitted task can be ruled on.`,
     });

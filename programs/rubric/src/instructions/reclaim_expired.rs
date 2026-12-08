@@ -96,7 +96,7 @@ pub fn reclaim_expired_handler(ctx: Context<ReclaimExpired>) -> Result<()> {
         // A worker claimed it but no verdict ever landed. The poster waits a
         // further grace period on top of the deadline before the escape hatch
         // opens. See the module comment for why this door exists at all.
-        TaskState::Submitted => {
+        TaskState::Submitted | TaskState::Disputed => {
             let grace_end = deadline
                 .checked_add(VERDICT_GRACE_SECONDS)
                 .ok_or(RubricError::MathOverflow)?;

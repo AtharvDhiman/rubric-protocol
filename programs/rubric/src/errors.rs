@@ -132,4 +132,21 @@ pub enum RubricError {
 
     #[msg("The funded task does not match the signed milestone terms.")]
     MilestoneTermsMismatch,
+
+    #[msg("Only the recorded poster or worker can open this dispute.")]
+    NotDisputeParticipant,
+    #[msg("The dispute window has closed.")]
+    DisputeWindowClosed,
+    #[msg("The reason must contain 1 to 240 UTF-8 bytes.")]
+    InvalidDisputeReason,
+    #[msg("The public dispute evidence must contain 1 to 320 UTF-8 bytes.")]
+    InvalidDisputeEvidence,
+    #[msg("The configured reviewer must be independent of the participants and verifier.")]
+    DisputeReviewerConflict,
+    #[msg("Only the configured dispute reviewer can sign the decision.")]
+    NotDisputeReviewer,
+    #[msg("The disputed submission changed. Review the current submission hash.")]
+    DisputeSubmissionChanged,
+    #[msg("The revision must differ from the original submission.")]
+    DuplicateSubmission,
 }

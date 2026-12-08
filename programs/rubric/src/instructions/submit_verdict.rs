@@ -182,19 +182,28 @@ pub fn submit_verdict_handler(
         RubricError::InvalidState
     );
 
+    settle_task(ctx.accounts, approved, confidence, reasoning_hash)
+}
+
+pub(crate) fn settle_task(
+    accounts: &mut SubmitVerdict<'_>,
+    approved: bool,
+    confidence: u8,
+    reasoning_hash: [u8; 32],
+) -> Result<()> {
     // ---- Validate the ruling payload --------------------------------------
     require!(confidence <= 100, RubricError::ConfidenceOutOfRange);
     require!(reasoning_hash != ZERO_HASH, RubricError::EmptyHash);
 
     // Defensive: a Submitted task always has a worker. If it somehow does not,
     // the state machine has a hole and we must not move money.
-    require!(ctx.accounts.task.worker.is_some(), RubricError::MissingWorker);
+    require!(accounts.task.worker.is_some(), RubricError::MissingWorker);
 
     // ---- Read what we need before taking a mutable borrow -----------------
-    let bounty = ctx.accounts.task.bounty_amount;
-    let fee_bps = ctx.accounts.config.fee_bps;
-    let decimals = ctx.accounts.mint.decimals;
-    let escrow_balance = ctx.accounts.escrow.amount;
+    let bounty = accounts.task.bounty_amount;
+    let fee_bps = accounts.config.fee_bps;
+    let decimals = accounts.mint.decimals;
+    let escrow_balance = accounts.escrow.amount;
 
     // The escrow must hold at least what the task says it does. If it holds less,
     // something has gone badly wrong and we refuse to settle rather than paying
@@ -215,9 +224,9 @@ pub fn submit_verdict_handler(
     // The Task PDA owns the escrow, so the program signs as the Task PDA to move
     // the tokens. The bump is the stored canonical one, never a caller-supplied
     // value - a non-canonical bump derives a different address.
-    let creator_key = ctx.accounts.task.creator;
-    let task_id_bytes = ctx.accounts.task.task_id.to_le_bytes();
-    let task_bump = ctx.accounts.task.bump;
+    let creator_key = accounts.task.creator;
+    let task_id_bytes = accounts.task.task_id.to_le_bytes();
+    let task_bump = accounts.task.bump;
     let signer_seeds: &[&[&[u8]]] = &[&[
         TASK_SEED,
         creator_key.as_ref(),
@@ -245,12 +254,12 @@ pub fn submit_verdict_handler(
         // Pay the worker.
         transfer_checked(
             CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
+                accounts.token_program.key(),
                 TransferChecked {
-                    from: ctx.accounts.escrow.to_account_info(),
-                    mint: ctx.accounts.mint.to_account_info(),
-                    to: ctx.accounts.worker_token_account.to_account_info(),
-                    authority: ctx.accounts.task.to_account_info(),
+                    from: accounts.escrow.to_account_info(),
+                    mint: accounts.mint.to_account_info(),
+                    to: accounts.worker_token_account.to_account_info(),
+                    authority: accounts.task.to_account_info(),
                 },
                 signer_seeds,
             ),
@@ -263,12 +272,12 @@ pub fn submit_verdict_handler(
         if fee > 0 {
             transfer_checked(
                 CpiContext::new_with_signer(
-                    ctx.accounts.token_program.key(),
+                    accounts.token_program.key(),
                     TransferChecked {
-                        from: ctx.accounts.escrow.to_account_info(),
-                        mint: ctx.accounts.mint.to_account_info(),
-                        to: ctx.accounts.fee_destination_token_account.to_account_info(),
-                        authority: ctx.accounts.task.to_account_info(),
+                        from: accounts.escrow.to_account_info(),
+                        mint: accounts.mint.to_account_info(),
+                        to: accounts.fee_destination_token_account.to_account_info(),
+                        authority: accounts.task.to_account_info(),
                     },
                     signer_seeds,
                 ),
@@ -279,7 +288,7 @@ pub fn submit_verdict_handler(
 
         msg!(
             "Verdict APPROVED. task_id={} payout={} fee={} confidence={}",
-            ctx.accounts.task.task_id,
+            accounts.task.task_id,
             payout,
             fee,
             confidence
@@ -289,12 +298,12 @@ pub fn submit_verdict_handler(
         // rejection - the protocol does not profit from work it refused.
         transfer_checked(
             CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
+                accounts.token_program.key(),
                 TransferChecked {
-                    from: ctx.accounts.escrow.to_account_info(),
-                    mint: ctx.accounts.mint.to_account_info(),
-                    to: ctx.accounts.creator_token_account.to_account_info(),
-                    authority: ctx.accounts.task.to_account_info(),
+                    from: accounts.escrow.to_account_info(),
+                    mint: accounts.mint.to_account_info(),
+                    to: accounts.creator_token_account.to_account_info(),
+                    authority: accounts.task.to_account_info(),
                 },
                 signer_seeds,
             ),
@@ -304,7 +313,7 @@ pub fn submit_verdict_handler(
 
         msg!(
             "Verdict REJECTED. task_id={} refunded={} confidence={}",
-            ctx.accounts.task.task_id,
+            accounts.task.task_id,
             bounty,
             confidence
         );
@@ -315,12 +324,12 @@ pub fn submit_verdict_handler(
     if surplus > 0 {
         transfer_checked(
             CpiContext::new_with_signer(
-                ctx.accounts.token_program.key(),
+                accounts.token_program.key(),
                 TransferChecked {
-                    from: ctx.accounts.escrow.to_account_info(),
-                    mint: ctx.accounts.mint.to_account_info(),
-                    to: ctx.accounts.creator_token_account.to_account_info(),
-                    authority: ctx.accounts.task.to_account_info(),
+                    from: accounts.escrow.to_account_info(),
+                    mint: accounts.mint.to_account_info(),
+                    to: accounts.creator_token_account.to_account_info(),
+                    authority: accounts.task.to_account_info(),
                 },
                 signer_seeds,
             ),
@@ -333,18 +342,18 @@ pub fn submit_verdict_handler(
     // paid it. A closed escrow is also a second, structural guarantee that this
     // task can never pay out again.
     close_account(CpiContext::new_with_signer(
-        ctx.accounts.token_program.key(),
+        accounts.token_program.key(),
         CloseAccount {
-            account: ctx.accounts.escrow.to_account_info(),
-            destination: ctx.accounts.creator.to_account_info(),
-            authority: ctx.accounts.task.to_account_info(),
+            account: accounts.escrow.to_account_info(),
+            destination: accounts.creator.to_account_info(),
+            authority: accounts.task.to_account_info(),
         },
         signer_seeds,
     ))?;
 
     // ---- Record the ruling and enter a terminal state ----------------------
     let now = Clock::get()?.unix_timestamp;
-    let task = &mut ctx.accounts.task;
+    let task = &mut accounts.task;
     task.verdict = Some(VerdictRecord {
         approved,
         confidence,

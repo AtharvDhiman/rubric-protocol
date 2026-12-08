@@ -1,4 +1,5 @@
 pub mod create_task;
+pub mod disputes;
 pub mod initialize_config;
 pub mod initialize_limits;
 pub mod reclaim_expired;
@@ -18,6 +19,7 @@ pub mod update_limits;
 // Each handler is named after its instruction rather than all of them being
 // called `handler`, which would make the name ambiguous across these globs.
 pub use create_task::*;
+pub use disputes::*;
 pub use initialize_config::*;
 pub use initialize_limits::*;
 pub use reclaim_expired::*;

@@ -26,7 +26,7 @@ const receiptV2 = z.object({
   findings: z.array(z.object({
     index: z.number().int().nonnegative(),
     file: z.string().nullable(),
-    kind: z.enum(["csv", "sha256", "invalid", "pdf", "github", "png"]),
+    kind: z.enum(["csv", "sha256", "invalid", "pdf", "github", "png", "web"]),
     passed: z.boolean().nullable(),
     method: z.enum(["measured", "extracted"]),
     reason: z.string(),
@@ -39,7 +39,7 @@ const receiptV2 = z.object({
     page: z.number().int().optional(),
     excerpt: z.string().optional(),
     source: z.object({
-      url: z.string(), commit: z.string(), path: z.string(), retrievedAt: z.string().optional(), sha256: digest.optional(),
+      url: z.string(), commit: z.string().optional(), path: z.string().optional(), retrievedAt: z.string().optional(), sha256: digest.optional(),
     }).strict().optional(),
   }).strict()),
 }).strict();
@@ -73,6 +73,11 @@ export function boundEvidenceReceipt({ task, onChain }: Ready): EvidenceReceiptV
     if (!artifact && finding.passed !== false) return null;
     if (check.kind === "pdf" && finding.expected !== check.text) return null;
     if (check.kind === "png" && finding.expected !== `${check.width} × ${check.height} px`) return null;
+    if (check.kind === "web") {
+      if (finding.expected !== check.title || finding.source?.url !== check.url) return null;
+      if (finding.source.sha256 && (!finding.source.retrievedAt || !bytes || finding.passed !== (finding.observed === check.title))) return null;
+      if (!finding.source.sha256 && finding.passed === true) return null;
+    }
     if (check.kind === "github") {
       const { source } = finding;
       if (source?.commit !== check.commit || source.path !== check.path) return null;

@@ -384,6 +384,169 @@ export type Rubric = {
       ]
     },
     {
+      "name": "decideDispute",
+      "discriminator": [
+        67,
+        202,
+        230,
+        141,
+        182,
+        152,
+        203,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "reviewer",
+          "docs": [
+            "The appointed reviewer signs the precise outcome, submission hash and reasoning hash."
+          ],
+          "signer": true,
+          "relations": [
+            "policy"
+          ]
+        },
+        {
+          "name": "task",
+          "docs": [
+            "The genuine Task supplies the participants for the conflict check."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task.creator",
+                "account": "task"
+              },
+              {
+                "kind": "account",
+                "path": "task.taskId",
+                "account": "task"
+              }
+            ]
+          },
+          "relations": [
+            "dispute"
+          ]
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The genuine configuration identifies the current verifier for conflict checking."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "policy",
+          "docs": [
+            "Only the reviewer chosen by the admin can record a decision."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "The decision attaches only to this dispute and will be consumed for its own task."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "expectedHash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "approved",
+          "type": "bool"
+        },
+        {
+          "name": "reasoningHash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "initializeConfig",
       "docs": [
         "Create the singleton `Config`. Run once per deployment.",
@@ -499,6 +662,96 @@ export type Rubric = {
       ]
     },
     {
+      "name": "initializeDisputePolicy",
+      "discriminator": [
+        157,
+        192,
+        171,
+        15,
+        17,
+        125,
+        195,
+        62
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "The original Config admin signs and funds the reviewer policy."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "docs": [
+            "One genuine Config fixes who may appoint a dispute reviewer."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "policy",
+          "docs": [
+            "A singleton policy allows the new instruction without reallocating Config."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "docs": [
+            "The system program creates the policy account."
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "reviewer",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "initializeLimits",
       "docs": [
         "Create the singleton `Limits` account (the bounty cap and the pause switch).",
@@ -602,6 +855,158 @@ export type Rubric = {
         {
           "name": "maxBounty",
           "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "openDispute",
+      "discriminator": [
+        137,
+        25,
+        99,
+        119,
+        23,
+        223,
+        161,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "participant",
+          "docs": [
+            "The poster or recorded worker signs the public evidence and funds the record."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "task",
+          "docs": [
+            "The canonical Task is the only settlement this instruction pauses."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task.creator",
+                "account": "task"
+              },
+              {
+                "kind": "account",
+                "path": "task.taskId",
+                "account": "task"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The genuine configuration identifies the current verifier."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "policy",
+          "docs": [
+            "The admin must have enabled a reviewer before a task may be paused."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101,
+                  95,
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "Initialization limits each task to one dispute, even under concurrent requests."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "docs": [
+            "The system program initializes the dispute account."
+          ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "reason",
+          "type": "string"
+        },
+        {
+          "name": "evidence",
+          "type": "string"
         }
       ]
     },
@@ -874,6 +1279,103 @@ export type Rubric = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "reviseDisputedWork",
+      "discriminator": [
+        152,
+        134,
+        36,
+        159,
+        198,
+        214,
+        136,
+        255
+      ],
+      "accounts": [
+        {
+          "name": "worker",
+          "docs": [
+            "Only the wallet that committed the original work can publish a revision."
+          ],
+          "signer": true
+        },
+        {
+          "name": "task",
+          "docs": [
+            "The genuine Task pins the original worker and sealed rubric."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task.creator",
+                "account": "task"
+              },
+              {
+                "kind": "account",
+                "path": "task.taskId",
+                "account": "task"
+              }
+            ]
+          },
+          "relations": [
+            "dispute"
+          ]
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "The revision is appended to this task's dispute, leaving its original submission intact."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "task"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "revisionHash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "sealMilestonePlan",
@@ -1620,6 +2122,579 @@ export type Rubric = {
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "settleDispute",
+      "discriminator": [
+        155,
+        147,
+        5,
+        44,
+        20,
+        204,
+        146,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "settlement",
+          "accounts": [
+            {
+              "name": "verifier",
+              "docs": [
+                "The verifier. Must be exactly `config.verifier_authority`.",
+                "",
+                "`Signer` proves this key authorized the transaction; the `constraint` on",
+                "`config` below proves it is the right key. Both are required: a signature",
+                "from the wrong key, or the right key without a signature, both fail."
+              ],
+              "signer": true
+            },
+            {
+              "name": "config",
+              "docs": [
+                "The singleton Config, re-derived from its seeds so a look-alike config",
+                "(with the attacker's key as verifier_authority) cannot be substituted.",
+                "",
+                "THE CHECK THAT MATTERS: `config.verifier_authority == verifier.key()`.",
+                "Nothing else in this program can release escrow, and this line is what",
+                "stops anyone else from doing it. If this constraint is ever removed or",
+                "weakened, any wallet on Solana can drain every open task."
+              ],
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      99,
+                      111,
+                      110,
+                      102,
+                      105,
+                      103
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "task",
+              "docs": [
+                "The task being ruled on.",
+                "",
+                "Re-derived from its seeds with the stored bump, so it is provably a Task",
+                "this program created. `has_one = creator` requires the `creator` account",
+                "passed below to be the poster recorded at creation - that is what stops a",
+                "refund from being routed to an attacker's wallet."
+              ],
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "const",
+                    "value": [
+                      116,
+                      97,
+                      115,
+                      107
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "task.creator",
+                    "account": "task"
+                  },
+                  {
+                    "kind": "account",
+                    "path": "task.taskId",
+                    "account": "task"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "mint",
+              "docs": [
+                "The mint recorded on the task.",
+                "",
+                "Pinned with `address = task.mint`. Without this, a caller could pass a",
+                "worthless mint they control, and every token account below would be",
+                "derived for that mint instead - paying the worker in fake tokens while the",
+                "real USDC stayed in escrow."
+              ]
+            },
+            {
+              "name": "escrow",
+              "docs": [
+                "THE ESCROW. Derived from (task, mint), never accepted from the caller.",
+                "",
+                "This is the account being drained, so its derivation is what guarantees we",
+                "are draining the right one. Its authority is the Task PDA, so only this",
+                "program can sign for it."
+              ],
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "task"
+                  },
+                  {
+                    "kind": "const",
+                    "value": [
+                      6,
+                      221,
+                      246,
+                      225,
+                      215,
+                      101,
+                      161,
+                      147,
+                      217,
+                      203,
+                      225,
+                      70,
+                      206,
+                      235,
+                      121,
+                      172,
+                      28,
+                      180,
+                      133,
+                      237,
+                      95,
+                      91,
+                      55,
+                      145,
+                      58,
+                      140,
+                      245,
+                      133,
+                      126,
+                      255,
+                      0,
+                      169
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint"
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "name": "worker",
+              "docs": [
+                "worker's token account is derived from. It is pinned to the worker",
+                "recorded on the task at `submit_work` time by the `constraint` below, so",
+                "the payout cannot be redirected to anyone else."
+              ]
+            },
+            {
+              "name": "workerTokenAccount",
+              "docs": [
+                "Where an approved payout goes.",
+                "",
+                "Derived as the canonical ATA for (worker, mint). `submit_work` already",
+                "required this account to exist, so an approval cannot fail here and strand",
+                "the task in `Submitted`.",
+                "",
+                "`dup` is required because Anchor 1.0 rejects two mutable `Account` fields",
+                "that resolve to the same address. That collision is legitimate here: a",
+                "poster is allowed to do their own task, in which case this account and",
+                "`creator_token_account` are the same one. Without `dup` those tasks would",
+                "be permanently unsettleable. It is safe because nothing below re-reads a",
+                "cached balance after a transfer - every amount is computed up front."
+              ],
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "worker"
+                  },
+                  {
+                    "kind": "const",
+                    "value": [
+                      6,
+                      221,
+                      246,
+                      225,
+                      215,
+                      101,
+                      161,
+                      147,
+                      217,
+                      203,
+                      225,
+                      70,
+                      206,
+                      235,
+                      121,
+                      172,
+                      28,
+                      180,
+                      133,
+                      237,
+                      95,
+                      91,
+                      55,
+                      145,
+                      58,
+                      140,
+                      245,
+                      133,
+                      126,
+                      255,
+                      0,
+                      169
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint"
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "name": "creator",
+              "docs": [
+                "to `task.creator` by the `has_one = creator` constraint on the task",
+                "account above.",
+                "",
+                "`mut` is REQUIRED, and not for the reason it usually is: this account",
+                "receives the escrow token account's rent lamports when the escrow is",
+                "closed at the end of this instruction. An account whose lamports change",
+                "must be writable, and without `mut` Anchor marks it read-only in the",
+                "account metas, so the close would fail and every settlement would revert."
+              ],
+              "writable": true,
+              "relations": [
+                "task"
+              ]
+            },
+            {
+              "name": "creatorTokenAccount",
+              "docs": [
+                "Where a rejected bounty is refunded, and where the escrow account's rent",
+                "goes when it is closed (the creator paid that rent at creation).",
+                "",
+                "`dup` for the same reason as the worker account above: creator, worker and",
+                "fee destination are three roles that a single wallet may legitimately hold."
+              ],
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "creator"
+                  },
+                  {
+                    "kind": "const",
+                    "value": [
+                      6,
+                      221,
+                      246,
+                      225,
+                      215,
+                      101,
+                      161,
+                      147,
+                      217,
+                      203,
+                      225,
+                      70,
+                      206,
+                      235,
+                      121,
+                      172,
+                      28,
+                      180,
+                      133,
+                      237,
+                      95,
+                      91,
+                      55,
+                      145,
+                      58,
+                      140,
+                      245,
+                      133,
+                      126,
+                      255,
+                      0,
+                      169
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint"
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "name": "feeDestination",
+              "docs": [
+                "derived from. Pinned to `config.fee_destination` so fees cannot be",
+                "diverted, not even by the verifier."
+              ]
+            },
+            {
+              "name": "feeDestinationTokenAccount",
+              "docs": [
+                "Where the protocol fee goes on an approval. Derived from",
+                "(config.fee_destination, mint). Must already exist - the admin creates it",
+                "once when setting up the protocol.",
+                "",
+                "`dup` because the fee destination may be the same wallet as the poster or",
+                "the worker, especially in local tests."
+              ],
+              "writable": true,
+              "pda": {
+                "seeds": [
+                  {
+                    "kind": "account",
+                    "path": "feeDestination"
+                  },
+                  {
+                    "kind": "const",
+                    "value": [
+                      6,
+                      221,
+                      246,
+                      225,
+                      215,
+                      101,
+                      161,
+                      147,
+                      217,
+                      203,
+                      225,
+                      70,
+                      206,
+                      235,
+                      121,
+                      172,
+                      28,
+                      180,
+                      133,
+                      237,
+                      95,
+                      91,
+                      55,
+                      145,
+                      58,
+                      140,
+                      245,
+                      133,
+                      126,
+                      255,
+                      0,
+                      169
+                    ]
+                  },
+                  {
+                    "kind": "account",
+                    "path": "mint"
+                  }
+                ],
+                "program": {
+                  "kind": "const",
+                  "value": [
+                    140,
+                    151,
+                    37,
+                    143,
+                    78,
+                    36,
+                    137,
+                    241,
+                    187,
+                    61,
+                    16,
+                    41,
+                    20,
+                    142,
+                    13,
+                    131,
+                    11,
+                    90,
+                    19,
+                    153,
+                    218,
+                    255,
+                    16,
+                    132,
+                    4,
+                    142,
+                    123,
+                    216,
+                    219,
+                    233,
+                    248,
+                    89
+                  ]
+                }
+              }
+            },
+            {
+              "name": "tokenProgram",
+              "docs": [
+                "Anchor verifies this is the genuine SPL Token program, so a counterfeit",
+                "program cannot be passed to fake the transfers."
+              ],
+              "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+            }
+          ]
+        },
+        {
+          "name": "dispute",
+          "docs": [
+            "Only the dispute for the task being paid can supply the signed decision."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  115,
+                  107,
+                  95,
+                  100,
+                  105,
+                  115,
+                  112,
+                  117,
+                  116,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "settlement.task",
+                "account": "submitVerdict"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
     },
     {
       "name": "submitVerdict",
@@ -2377,6 +3452,19 @@ export type Rubric = {
       ]
     },
     {
+      "name": "disputePolicy",
+      "discriminator": [
+        171,
+        77,
+        75,
+        202,
+        7,
+        32,
+        207,
+        237
+      ]
+    },
+    {
       "name": "limits",
       "discriminator": [
         242,
@@ -2426,6 +3514,19 @@ export type Rubric = {
         90,
         55,
         84
+      ]
+    },
+    {
+      "name": "taskDispute",
+      "discriminator": [
+        252,
+        183,
+        35,
+        11,
+        203,
+        129,
+        114,
+        132
       ]
     }
   ],
@@ -2549,6 +3650,46 @@ export type Rubric = {
       "code": 6023,
       "name": "milestoneTermsMismatch",
       "msg": "The funded task does not match the signed milestone terms."
+    },
+    {
+      "code": 6024,
+      "name": "notDisputeParticipant",
+      "msg": "Only the recorded poster or worker can open this dispute."
+    },
+    {
+      "code": 6025,
+      "name": "disputeWindowClosed",
+      "msg": "The dispute window has closed."
+    },
+    {
+      "code": 6026,
+      "name": "invalidDisputeReason",
+      "msg": "The reason must contain 1 to 240 UTF-8 bytes."
+    },
+    {
+      "code": 6027,
+      "name": "invalidDisputeEvidence",
+      "msg": "The public dispute evidence must contain 1 to 320 UTF-8 bytes."
+    },
+    {
+      "code": 6028,
+      "name": "disputeReviewerConflict",
+      "msg": "The configured reviewer must be independent of the participants and verifier."
+    },
+    {
+      "code": 6029,
+      "name": "notDisputeReviewer",
+      "msg": "Only the configured dispute reviewer can sign the decision."
+    },
+    {
+      "code": 6030,
+      "name": "disputeSubmissionChanged",
+      "msg": "The disputed submission changed. Review the current submission hash."
+    },
+    {
+      "code": 6031,
+      "name": "duplicateSubmission",
+      "msg": "The revision must differ from the original submission."
     }
   ],
   "types": [
@@ -2617,6 +3758,50 @@ export type Rubric = {
               "bump supplied by a caller)."
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "disputeDecision",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reviewer",
+            "type": "pubkey"
+          },
+          {
+            "name": "approved",
+            "type": "bool"
+          },
+          {
+            "name": "reasoningHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "decidedAt",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "disputePolicy",
+      "docs": [
+        "Reviewer originally appointed by the protocol admin on the test deployment."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "reviewer",
+            "type": "pubkey"
           }
         ]
       }
@@ -2889,6 +4074,68 @@ export type Rubric = {
       }
     },
     {
+      "name": "taskDispute",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "task",
+            "type": "pubkey"
+          },
+          {
+            "name": "openedBy",
+            "type": "pubkey"
+          },
+          {
+            "name": "openedAt",
+            "type": "i64"
+          },
+          {
+            "name": "closesAt",
+            "type": "i64"
+          },
+          {
+            "name": "reason",
+            "type": "string"
+          },
+          {
+            "name": "evidence",
+            "type": "string"
+          },
+          {
+            "name": "originalHash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "revisionHash",
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "decision",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "disputeDecision"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "taskState",
       "docs": [
         "The lifecycle of a task.",
@@ -2922,6 +4169,9 @@ export type Rubric = {
           },
           {
             "name": "refunded"
+          },
+          {
+            "name": "disputed"
           }
         ]
       }

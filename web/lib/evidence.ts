@@ -1,5 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { normalizeText, toHex } from "./hash";
+import { publicWebsiteUrl } from "./website-url";
 
 export const MAX_ARTIFACT_BYTES = 12_000;
 export const MAX_ARTIFACTS = 4;
@@ -7,6 +8,8 @@ export const MAX_EVIDENCE_NOTES = 2_000;
 export const EXAMPLE_CSV_CLAUSE = "[evidence:v1] CSV results.csv rows>=2 columns=id,status";
 export const EXAMPLE_PDF_CLAUSE = '[evidence:v2] PDF report.pdf contains "Acceptance summary"';
 export const EXAMPLE_PNG_CLAUSE = "[evidence:v2] PNG preview.png width=1280 height=720";
+export const EXAMPLE_WEBSITE_URL = "https://www.iana.org/help/example-domains";
+export const EXAMPLE_WEB_CLAUSE = `[evidence:v2] WEB website.txt ${EXAMPLE_WEBSITE_URL} title "Example Domains"`;
 export const EXAMPLE_GITHUB_CLAUSE = "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE";
 
 const marker = "[evidence:";
@@ -20,6 +23,7 @@ const digestPattern = new RegExp(
 );
 const pdfPattern = new RegExp('^\\[evidence:v2\\] PDF (' + fileName + ') contains "([^"\\\\]{1,120})"$');
 const pngPattern = new RegExp("^\\[evidence:v2\\] PNG (" + fileName + ") width=([1-9][0-9]{0,9}) height=([1-9][0-9]{0,9})$");
+const websitePattern = new RegExp('^\\[evidence:v2\\] WEB (' + fileName + ') (https://[^\\s"\\\\]+) title "([^"\\\\]{1,100})"$');
 const githubPattern = new RegExp(
   "^\\[evidence:v2\\] GITHUB (" + fileName + ") ([A-Za-z0-9][A-Za-z0-9-]{0,38})/" +
   "([A-Za-z0-9_.-]{1,100}) ([a-f0-9]{40}) ([A-Za-z0-9._/-]{1,180})$"
@@ -32,6 +36,7 @@ type Check =
 export type ExtendedEvidenceCheck =
   | { kind: "pdf"; file: string; text: string }
   | { kind: "png"; file: string; width: number; height: number }
+  | { kind: "web"; file: string; url: string; title: string }
   | { kind: "github"; file: string; owner: string; repository: string; commit: string; path: string };
 
 export function parseExtendedCheck(clause: string): ExtendedEvidenceCheck | null {
@@ -43,6 +48,11 @@ export function parseExtendedCheck(clause: string): ExtendedEvidenceCheck | null
   const png = pngPattern.exec(normalized);
   if (png && Number(png[2]) <= 0x7fffffff && Number(png[3]) <= 0x7fffffff) {
     return { kind: "png", file: png[1], width: Number(png[2]), height: Number(png[3]) };
+  }
+  const website = websitePattern.exec(normalized);
+  const url = website && publicWebsiteUrl(website[2]);
+  if (url && website && normalizeText(website[3])) {
+    return { kind: "web", file: website[1], url: url.href, title: normalizeText(website[3]) };
   }
   const github = githubPattern.exec(normalized);
   if (github && ![".", ".."].includes(github[3]) &&
@@ -198,7 +208,7 @@ export type ExtendedClauseEvidence = {
   bytes?: number;
   page?: number;
   excerpt?: string;
-  source?: { url: string; commit: string; path: string; retrievedAt?: string; sha256?: string };
+  source?: { url: string; commit?: string; path?: string; retrievedAt?: string; sha256?: string };
 };
 
 export type EvidenceFinding = ClauseEvidence | ExtendedClauseEvidence;

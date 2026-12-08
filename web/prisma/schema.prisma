@@ -83,9 +83,21 @@ model Task {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  disputePublications DisputePublication[]
 
   /// The real identity of a task on-chain is (creator, task_id).
   @@unique([creatorAddress, onchainTaskId])
   @@index([state, createdAt])
   @@index([workerAddress])
+}
+
+/// Versioned public material indexed by the digest of its signed chain commitment.
+model DisputePublication {
+  taskId String
+  kind   String
+  hash   String
+  body   Json
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, kind, hash])
 }

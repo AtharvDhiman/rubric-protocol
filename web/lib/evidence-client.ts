@@ -19,6 +19,7 @@ export type EvidenceRecord = {
   rubric: { title: string; clauses: string[] };
   rubricHash: string;
   submissionHash: string | null;
+  reviewedSubmissionHash?: string;
   review: { required: boolean; heldReason: string | null };
   evidence: Evidence | null;
   receipt: { reasoningHash: string; signature: string; explorerUrl: string; verdict: unknown } | null;
@@ -41,12 +42,16 @@ export function verifyEvidenceReceipt(record: EvidenceRecord, onchainReasoningHa
     const { receipt, evidence } = record;
     if (hashRubricHex(record.rubric) !== record.rubricHash) return "invalid";
     if (!receipt) return onchainReasoningHash ? "invalid" : "pending";
-    if (!evidence || record.submissionHash !== evidence.submissionHash) return "invalid";
+    if (!evidence || (record.reviewedSubmissionHash ?? record.submissionHash) !== evidence.submissionHash) return "invalid";
     if (hashVerdictHex(receipt.verdict) !== receipt.reasoningHash ||
         (onchainReasoningHash !== undefined && receipt.reasoningHash !== onchainReasoningHash)) return "invalid";
 
     const verdict = receipt.verdict as Record<string, unknown>;
     if (hashVerdictHex(verdict.evidence) !== hashVerdictHex(evidence)) return "invalid";
+    if (record.reviewedSubmissionHash !== undefined) {
+      const dispute = verdict.dispute as { originalHash?: string; reviewedSubmissionHash?: string } | undefined;
+      if (!dispute || dispute.originalHash !== record.submissionHash || dispute.reviewedSubmissionHash !== record.reviewedSubmissionHash) return "invalid";
+    }
     if (evidence.version === 1) return "valid";
     if (evidence.version !== 2 || evidence.rubricHash !== record.rubricHash) return "invalid";
 

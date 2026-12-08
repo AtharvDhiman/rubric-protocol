@@ -18,6 +18,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { isEvidenceRubric, parseEvidence, usesExtendedEvidence, type EvidenceFinding } from "@/lib/evidence";
 import { hashVerdictHex } from "@/lib/hash";
 import type { EvidenceReceiptV2 } from "@/lib/server/evidence-review";
+import { readDispute } from "@/lib/server/disputes";
 import { EvidenceFiles } from "./EvidenceFiles";
 import { CheckEvidenceButton } from "./CheckEvidenceButton";
 import { SubmitWorkPanel } from "./SubmitWorkPanel";
@@ -139,6 +140,9 @@ export default async function TaskPage({
   }
 
   const evidenceMode = isEvidenceRubric(task.clauses);
+  const disputesEnabled = process.env.NEXT_PUBLIC_RUBRIC_DISPUTES === "1" && !isSampleTask(task.id) && Boolean(task.workerAddress);
+  const disputeActive = disputesEnabled && (task.state === "SUBMITTED" || task.state === "HELD") &&
+    (await readDispute(task).catch(() => null))?.record.state === "disputed";
   const bountyUnit = evidenceMode ? (solanaCluster() === "localnet" ? "Local validator test tokens" : "Devnet test tokens") : "USDC";
   const parsedEvidence = evidenceMode && task.submissionContent ? parseEvidence(task.submissionContent) : null;
   const packet = parsedEvidence?.ok ? parsedEvidence.packet : null;
@@ -417,8 +421,10 @@ export default async function TaskPage({
                         </dl>
                         {finding.source && (
                           <p>
-                            <a href={finding.source.url} target="_blank" rel="noreferrer">{finding.source.path} at pinned commit</a>{" "}
-                            <code>{finding.source.commit}</code>
+                            <a href={finding.source.url} target="_blank" rel="noreferrer">
+                              {finding.source.path ? `${finding.source.path} at pinned commit` : finding.source.url}
+                            </a>{" "}
+                            {finding.source.commit && <code>{finding.source.commit}</code>}
                             {finding.source.retrievedAt && <> · Retrieved <time dateTime={finding.source.retrievedAt}>{finding.source.retrievedAt}</time></>}
                           </p>
                         )}
@@ -449,7 +455,12 @@ export default async function TaskPage({
           )}
 
           {/* ---- The verdict ---- */}
-          {task.state === "SUBMITTED" && (
+          {disputesEnabled && (
+            <p style={{ marginTop: 20 }}><Link href={`/task/${task.id}/dispute`} className="btn btn-text">
+              {disputeActive ? "Settlement paused · Open dispute review" : "Dispute review and submission history"}
+            </Link></p>
+          )}
+          {task.state === "SUBMITTED" && !disputeActive && (
             <div style={{ marginTop: 32 }}>
               <Stamp variant="inReview" />
               <p style={{ fontSize: 14, color: "var(--text-2)", marginTop: 16 }}>
@@ -461,7 +472,7 @@ export default async function TaskPage({
             </div>
           )}
 
-          {held && (
+          {held && !disputeActive && (
             <div style={{ marginTop: 32 }}>
               <Stamp variant="held" />
               {/* TWO kinds of hold, and they must not read alike.

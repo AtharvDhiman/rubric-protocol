@@ -10,10 +10,11 @@ import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import bs58 from "bs58";
 import { createRequire } from "node:module";
-import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, encodeArtifact, serializeEvidence } from "../lib/evidence.ts";
+import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, EXAMPLE_WEB_CLAUSE, EXAMPLE_WEBSITE_URL, encodeArtifact, serializeEvidence } from "../lib/evidence.ts";
 import { fromHex, hashRubricHex, hashSubmissionHex, hashVerdictHex, sha256Bytes, toHex } from "../lib/hash.ts";
 import { decisionHash, reviewAuthMessage } from "../lib/review.ts";
 import { workerAuthMessage } from "../lib/worker-auth.ts";
+import { disputeActionMessage } from "../lib/disputes.ts";
 import { textPdf } from "../test/fixtures/text-pdf.mjs";
 import { pngFixture } from "../test/fixtures/png.mjs";
 
@@ -74,6 +75,8 @@ const poster = signer("poster");
 const worker = signer("worker");
 const verifier = signer("verifier");
 const reviewer = signer("reviewer");
+const disputeMode = process.argv.includes("--disputes");
+const disputePolicy = pda(Buffer.from("dispute_policy"));
 assert.equal(new Set([poster, worker, verifier, reviewer].map((key) => key.publicKey.toBase58())).size, 4);
 const posterProgram = programFor(poster);
 const workerProgram = programFor(worker);
@@ -95,6 +98,11 @@ if (process.argv.includes("--initialize")) {
     const initialized = await adminProgram.methods.initializeLimits(new BN(5_000_000))
       .accounts({ admin: admin.publicKey, config, limits, systemProgram: SystemProgram.programId }).rpc();
     console.log("LIMITS", initialized);
+  }
+  if (disputeMode && !(await rpc.getAccountInfo(disputePolicy))) {
+    const signature = await adminProgram.methods.initializeDisputePolicy(reviewer.publicKey)
+      .accounts({ admin: admin.publicKey, config, policy: disputePolicy, systemProgram: SystemProgram.programId }).rpc();
+    console.log("DISPUTE_POLICY", signature);
   }
 }
 const settings = await posterProgram.account.config.fetch(config);
@@ -126,6 +134,8 @@ assert(posterTokens >= unit * 2n, "Two test bounties require two test tokens");
 
 const version2 = process.argv.includes("--v2");
 const withPng = version2 && process.argv.includes("--png");
+const withWeb = process.argv.includes("--web");
+assert(!withWeb || (version2 && !withPng && !disputeMode), "Use --web with --v2, without --png or --disputes");
 const title = version2 ? "Winter v2 evidence rehearsal" : "Winter evidence rehearsal";
 let license;
 if (version2) {
@@ -142,6 +152,7 @@ const clauses = [
   "[evidence:v1] SHA256 results.csv " + expectedDigest,
   ...(version2 ? [EXAMPLE_PDF_CLAUSE, EXAMPLE_GITHUB_CLAUSE] : []),
   ...(withPng ? ["[evidence:v2] PNG preview.png width=1 height=1"] : []),
+  ...(withWeb ? [EXAMPLE_WEB_CLAUSE] : []),
   "The public notes name one reproducible lesson from the verification.",
 ];
 const notes = "Run the same check on both CSVs to see that a missing column cannot be excused by public notes.";
@@ -182,6 +193,64 @@ async function milestoneReceipt() {
   return body.plan;
 }
 
+async function readDisputeRecord(id) {
+  const response = await fetch(new URL(`/api/v1/tasks/${id}/dispute`, app), { signal: AbortSignal.timeout(15_000) });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+async function settleRehearsalDispute(draft, task, shouldPass, originalHash, revision) {
+  const path = `/api/v1/tasks/${draft.id}/dispute`;
+  const dispute = pda(Buffer.from("task_dispute"), task.toBuffer());
+  const opened = await workerProgram.methods.openDispute("Check the recorded work against the sealed criteria", "Compare results.csv with the rubric. The revised file will include the required header and row.")
+    .accounts({ participant: worker.publicKey, task, config, policy: disputePolicy, dispute, systemProgram: SystemProgram.programId }).rpc();
+  assert.equal((await post(`/api/tasks/${draft.id}/verify`, {}, 409)).code, "DISPUTED");
+  assert.equal((await readDisputeRecord(draft.id)).dispute.originalHash, originalHash);
+  assert.equal((await post(path, { action: "settle" }, 409)).error, "An on-chain reviewer decision is required.");
+  const intent = (action, wallet, hash) => {
+    const address = wallet.publicKey.toBase58();
+    const issuedAt = new Date().toISOString();
+    return { address, proof: proof(wallet, disputeActionMessage(action, address, dispute.toBase58(), hash, issuedAt), issuedAt) };
+  };
+  let revised;
+  let expectedHash = originalHash;
+  if (revision) {
+    expectedHash = hashSubmissionHex(revision);
+    await post(path, { action: "stage_revision", content: revision, ...intent("stage revision", poster, expectedHash) }, 403);
+    assert.equal((await post(path, { action: "stage_revision", content: revision, ...intent("stage revision", worker, expectedHash) })).submissionHash, expectedHash);
+    assert.equal((await readDisputeRecord(draft.id)).revisionContent, null);
+    revised = await workerProgram.methods.reviseDisputedWork(Array.from(fromHex(expectedHash)))
+      .accounts({ worker: worker.publicKey, task, dispute }).rpc();
+    assert.equal((await readDisputeRecord(draft.id)).revisionContent, revision);
+  }
+  const { observation } = await post(path, { action: "inspect", ...intent("inspect evidence", reviewer, expectedHash) });
+  assert.equal(observation.submissionHash, expectedHash);
+  assert.equal(observation.findings[0].passed, shouldPass);
+  const evidenceHash = hashVerdictHex(observation);
+  const stage = (invert, expected = 200) => {
+    const issuedAt = new Date().toISOString();
+    const decision = {
+      clauses: [...observation.findings.map((item, index) => ({ index, passed: invert && index === 0 ? !item.passed : item.passed, reason: item.reason })),
+        { index: observation.findings.length, passed: true, reason: "The public notes document the local rehearsal." }],
+      summary: "Independent dispute review of the committed submission and evidence receipt.",
+    };
+    const message = reviewAuthMessage({ taskId: draft.id, reviewerAddress, decisionHash: decisionHash(decision, evidenceHash), issuedAt });
+    return post(path, { action: "stage_decision", address: reviewerAddress, decision, evidenceHash, proof: proof(reviewer, message, issuedAt) }, expected);
+  };
+  await stage(true, 400);
+  const ruling = await stage(false);
+  const signed = await programFor(reviewer).methods.decideDispute(Array.from(fromHex(expectedHash)), ruling.approved, Array.from(fromHex(ruling.reasoningHash)))
+    .accounts({ reviewer: reviewer.publicKey, task, config, policy: disputePolicy, dispute }).rpc();
+  const result = await post(path, { action: "settle" });
+  assert.deepEqual(await post(path, { action: "settle" }), result);
+  const response = await fetch(new URL(`/api/tasks/${draft.id}`, app), { signal: AbortSignal.timeout(15_000) });
+  assert.equal(response.status, 200);
+  const { task: publicTask } = await response.json();
+  assert.equal(publicTask.submissionHash, originalHash);
+  console.log("DISPUTE", JSON.stringify({ address: dispute.toBase58(), opened, revised, signed, originalHash, reviewedSubmissionHash: expectedHash, settlement: result.signature }));
+  return { ...result, verdict: publicTask.verdictJson };
+}
+
 if (process.argv.includes("--milestones")) {
   const planId = new BN(Date.now());
   plan = pda(Buffer.from("milestone_plan"), poster.publicKey.toBuffer(), planId.toArrayLike(Buffer, "le", 8));
@@ -205,13 +274,14 @@ for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
   const before = {
     poster: await balance(poster.publicKey), worker: await balance(worker.publicKey), fee: await balance(feeDestination),
   };
-  const csv = shouldPass ? goodCsv : "id,result\n1,done\n";
-  const artifacts = [encodeArtifact("results.csv", new TextEncoder().encode(csv))];
+  const badCsv = "id,result\n1,done\n";
+  const artifacts = [encodeArtifact("results.csv", new TextEncoder().encode(shouldPass && !disputeMode ? goodCsv : badCsv))];
   if (license) {
     artifacts.push(encodeArtifact("report.pdf", textPdf(["Rehearsal cover", shouldPass ? "Acceptance summary: fixture delivered." : "A different report."])));
     artifacts.push(encodeArtifact("LICENSE", shouldPass ? license : Uint8Array.from([...license, 10])));
   }
   if (withPng) artifacts.push(encodeArtifact("preview.png", pngFixture(shouldPass)));
+  if (withWeb) artifacts.push(encodeArtifact("website.txt", Buffer.from(EXAMPLE_WEBSITE_URL)));
   const content = serializeEvidence(notes, artifacts);
   const submissionHash = hashSubmissionHex(content);
   const issuedAt = new Date().toISOString();
@@ -224,6 +294,20 @@ for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
   const unrelated = await post("/api/tasks/confirm", { id: draft.id, signature: seal, kind: "submit" }, 409);
   assert.match(unrelated.error, /does not confirm/);
   assert.equal((await confirm(submitted, "submit")).state, "SUBMITTED");
+
+  if (disputeMode) {
+    const revision = shouldPass ? serializeEvidence(notes, [encodeArtifact("results.csv", new TextEncoder().encode(goodCsv)), ...artifacts.slice(1)]) : null;
+    const ruling = await settleRehearsalDispute(draft, task, shouldPass, submissionHash, revision);
+    const account = await posterProgram.account.task.fetch(task);
+    assert.equal(toHex(Uint8Array.from(account.verdict.reasoningHash)), hashVerdictHex(ruling.verdict));
+    assert.equal(await rpc.getAccountInfo(escrow), null);
+    assert.equal(await balance(poster.publicKey), before.poster + (shouldPass ? 0n : unit));
+    assert.equal(await balance(worker.publicKey), before.worker + (shouldPass ? unit - fee : 0n));
+    assert.equal(await balance(feeDestination), before.fee + (shouldPass ? fee : 0n));
+    if (plan && shouldPass) assert.equal(await balance(scenarios[1].task), unit);
+    console.log("PROVED", JSON.stringify({ case: shouldPass ? "revised payout" : "dispute refund", task: task.toBase58(), record: draft.id, settlement: ruling.signature, reasoningHash: ruling.reasoningHash }));
+    continue;
+  }
 
   const verified = await post("/api/tasks/" + draft.id + "/verify");
   assert.equal(verified.outcome, "needs_manual_review");
@@ -255,6 +339,15 @@ for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
     assert.equal(png.kind, "png");
     assert.equal(png.passed, shouldPass);
     assert.equal(png.observed, shouldPass ? "1 × 1 px" : "2 × 1 px");
+  }
+  if (withWeb) {
+    const website = verified.evidence.findings[4];
+    assert.equal(website.kind, "web");
+    assert.equal(website.passed, true, website.reason);
+    assert.equal(website.observed, "Example Domains");
+    assert.equal(website.source.url, EXAMPLE_WEBSITE_URL);
+    assert.match(website.source.sha256, /^[a-f0-9]{64}$/);
+    assert(Number.isFinite(Date.parse(website.source.retrievedAt)));
   }
   assert.equal(await balance(task), unit);
   assert.equal((await confirm(submitted, "submit")).state, "HELD");

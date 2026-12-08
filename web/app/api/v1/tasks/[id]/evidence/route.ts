@@ -22,6 +22,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     rubric: { title: task.title, clauses: task.clauses },
     rubricHash: task.rubricHash,
     submissionHash: task.submissionHash,
+    ...(task.verdictJson?.dispute ? { reviewedSubmissionHash: task.verdictJson.dispute.reviewedSubmissionHash } : {}),
     review: { required: !terminalRuling && task.state !== "REFUNDED", heldReason: task.heldReason },
     evidence,
     receipt: terminalRuling && evidence && task.txSettle && task.verdictReasoningHash ? {
