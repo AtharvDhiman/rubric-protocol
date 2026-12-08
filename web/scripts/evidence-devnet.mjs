@@ -15,6 +15,7 @@ import { fromHex, hashRubricHex, hashSubmissionHex, hashVerdictHex, sha256Bytes,
 import { decisionHash, reviewAuthMessage } from "../lib/review.ts";
 import { workerAuthMessage } from "../lib/worker-auth.ts";
 import { textPdf } from "../test/fixtures/text-pdf.mjs";
+import { pngFixture } from "../test/fixtures/png.mjs";
 
 const require = createRequire(import.meta.url);
 const BN = require("bn.js");
@@ -124,6 +125,7 @@ if (process.argv.includes("--probe")) process.exit(0);
 assert(posterTokens >= unit * 2n, "Two test bounties require two test tokens");
 
 const version2 = process.argv.includes("--v2");
+const withPng = version2 && process.argv.includes("--png");
 const title = version2 ? "Winter v2 evidence rehearsal" : "Winter evidence rehearsal";
 let license;
 if (version2) {
@@ -139,6 +141,7 @@ const clauses = [
   EXAMPLE_CSV_CLAUSE,
   "[evidence:v1] SHA256 results.csv " + expectedDigest,
   ...(version2 ? [EXAMPLE_PDF_CLAUSE, EXAMPLE_GITHUB_CLAUSE] : []),
+  ...(withPng ? ["[evidence:v2] PNG preview.png width=1 height=1"] : []),
   "The public notes name one reproducible lesson from the verification.",
 ];
 const notes = "Run the same check on both CSVs to see that a missing column cannot be excused by public notes.";
@@ -208,6 +211,7 @@ for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
     artifacts.push(encodeArtifact("report.pdf", textPdf(["Rehearsal cover", shouldPass ? "Acceptance summary: fixture delivered." : "A different report."])));
     artifacts.push(encodeArtifact("LICENSE", shouldPass ? license : Uint8Array.from([...license, 10])));
   }
+  if (withPng) artifacts.push(encodeArtifact("preview.png", pngFixture(shouldPass)));
   const content = serializeEvidence(notes, artifacts);
   const submissionHash = hashSubmissionHex(content);
   const issuedAt = new Date().toISOString();
@@ -245,6 +249,12 @@ for (const { shouldPass, draft, seal, confirm, task, escrow } of scenarios) {
     assert.equal(github.source.path, "LICENSE");
     assert.equal(github.source.commit, "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea");
     assert.equal(hashVerdictHex((await post(`/api/tasks/${draft.id}/verify`)).evidence), evidenceHash);
+  }
+  if (withPng) {
+    const png = verified.evidence.findings[4];
+    assert.equal(png.kind, "png");
+    assert.equal(png.passed, shouldPass);
+    assert.equal(png.observed, shouldPass ? "1 × 1 px" : "2 × 1 px");
   }
   assert.equal(await balance(task), unit);
   assert.equal((await confirm(submitted, "submit")).state, "HELD");

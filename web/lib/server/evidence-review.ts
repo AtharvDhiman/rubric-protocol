@@ -26,7 +26,7 @@ const receiptV2 = z.object({
   findings: z.array(z.object({
     index: z.number().int().nonnegative(),
     file: z.string().nullable(),
-    kind: z.enum(["csv", "sha256", "invalid", "pdf", "github"]),
+    kind: z.enum(["csv", "sha256", "invalid", "pdf", "github", "png"]),
     passed: z.boolean().nullable(),
     method: z.enum(["measured", "extracted"]),
     reason: z.string(),
@@ -72,6 +72,7 @@ export function boundEvidenceReceipt({ task, onChain }: Ready): EvidenceReceiptV
     if (finding.sha256 !== sha || finding.bytes !== bytes?.length) return null;
     if (!artifact && finding.passed !== false) return null;
     if (check.kind === "pdf" && finding.expected !== check.text) return null;
+    if (check.kind === "png" && finding.expected !== `${check.width} × ${check.height} px`) return null;
     if (check.kind === "github") {
       const { source } = finding;
       if (source?.commit !== check.commit || source.path !== check.path) return null;

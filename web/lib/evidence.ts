@@ -6,6 +6,7 @@ export const MAX_ARTIFACTS = 4;
 export const MAX_EVIDENCE_NOTES = 2_000;
 export const EXAMPLE_CSV_CLAUSE = "[evidence:v1] CSV results.csv rows>=2 columns=id,status";
 export const EXAMPLE_PDF_CLAUSE = '[evidence:v2] PDF report.pdf contains "Acceptance summary"';
+export const EXAMPLE_PNG_CLAUSE = "[evidence:v2] PNG preview.png width=1280 height=720";
 export const EXAMPLE_GITHUB_CLAUSE = "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE";
 
 const marker = "[evidence:";
@@ -18,6 +19,7 @@ const digestPattern = new RegExp(
   "^\\[evidence:v1\\] SHA256 (" + fileName + ") ([a-f0-9]{64})$"
 );
 const pdfPattern = new RegExp('^\\[evidence:v2\\] PDF (' + fileName + ') contains "([^"\\\\]{1,120})"$');
+const pngPattern = new RegExp("^\\[evidence:v2\\] PNG (" + fileName + ") width=([1-9][0-9]{0,9}) height=([1-9][0-9]{0,9})$");
 const githubPattern = new RegExp(
   "^\\[evidence:v2\\] GITHUB (" + fileName + ") ([A-Za-z0-9][A-Za-z0-9-]{0,38})/" +
   "([A-Za-z0-9_.-]{1,100}) ([a-f0-9]{40}) ([A-Za-z0-9._/-]{1,180})$"
@@ -29,6 +31,7 @@ type Check =
 
 export type ExtendedEvidenceCheck =
   | { kind: "pdf"; file: string; text: string }
+  | { kind: "png"; file: string; width: number; height: number }
   | { kind: "github"; file: string; owner: string; repository: string; commit: string; path: string };
 
 export function parseExtendedCheck(clause: string): ExtendedEvidenceCheck | null {
@@ -36,6 +39,10 @@ export function parseExtendedCheck(clause: string): ExtendedEvidenceCheck | null
   const pdf = pdfPattern.exec(normalized);
   if (pdf && normalizeText(pdf[2]) && !Array.from(pdf[2]).some((char) => char.charCodeAt(0) < 32 || char === "\x7f")) {
     return { kind: "pdf", file: pdf[1], text: normalizeText(pdf[2]) };
+  }
+  const png = pngPattern.exec(normalized);
+  if (png && Number(png[2]) <= 0x7fffffff && Number(png[3]) <= 0x7fffffff) {
+    return { kind: "png", file: png[1], width: Number(png[2]), height: Number(png[3]) };
   }
   const github = githubPattern.exec(normalized);
   if (github && ![".", ".."].includes(github[3]) &&

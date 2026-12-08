@@ -13,10 +13,12 @@ This branch starts at [`cfc4ca9`](https://github.com/AtharvDhiman/rubric-protoco
 [evidence:v1] CSV results.csv rows>=2 columns=id,status
 [evidence:v1] SHA256 results.csv <64 lowercase hexadecimal characters>
 [evidence:v2] PDF report.pdf contains "Acceptance summary"
+[evidence:v2] PNG preview.png width=1280 height=720
 [evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE
 ```
 
 - **PDF.** The verifier searches the case-sensitive, whitespace-normalized PDF text layer, one page at a time. It records a page and an excerpt for matches, plus an example extracted page if the phrase is absent. Unreadable or password-protected PDFs, blank or scanned pages with no match, and PDFs over 20 pages go to manual review. A bounded server worker reads the uploaded bytes with PDF.js. It performs text extraction without rendering pages or following document links.
+- **PNG.** The verifier measures the exact encoded width and height, checks the chunk framing and CRCs, and records the uploaded byte digest. An unreadable container goes to manual review. The check covers the PNG header dimensions. Pixel content and visual acceptance criteria require human review. [W3C PNG specification](https://www.w3.org/TR/png-3/)
 - **GitHub.** This checks the submitted file against the bytes served at the sealed public repository, full lowercase commit ID and exact path. The fetch uses `raw.githubusercontent.com` without credentials, refuses redirects, times out after four seconds and reads at most 12,000 decoded bytes. A failed retrieval goes to manual review. A byte mismatch fails the clause. The finding links to the commit and path and records the fetched SHA-256 and retrieval time. GitHub restricts Git-object-shaped ref names, so the 40-character pin cannot be a branch name. [GitHub ref-name rules](https://docs.github.com/en/get-started/using-git/dealing-with-special-characters-in-branch-and-tag-names#restrictions-on-names-in-github)
 - **Receipts.** A task with an evidence-v2 clause uses a receipt with the on-chain rubric and submission hashes, clause indexes, uploaded digests, expected and observed values, and citations. The initial receipt is frozen when the task goes to Held. The review wallet signs the receipt hash as part of its decision. The terminal verdict also publishes the review wallet's proof, and `hashVerdictHex(verdict)` is the reasoning hash pinned to the on-chain decision. Tasks that use only evidence-v1 clauses keep their original receipt format.
 
@@ -49,7 +51,9 @@ npm run lint -- --ignore-pattern '.claude/worktrees/**'
 npm run build
 ```
 
-The baseline web run passed 936 tests. The latest web run passed 968 with seven live-provider skips. Type checking, production build and lint passed with the command above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The tests simulate Gemini and GitHub responses, run the actual PDF extraction worker on generated PDF fixtures, and use real reviewer wallet signatures with simulated database and chain state.
+If a Windows install fails in a transitive wallet SDK's install script, run `npm ci --ignore-scripts` followed by `npm run db:generate` from `web/`. The baseline browser rehearsal used this setup.
+
+The baseline web run passed 936 tests. The latest web run passed 971 with seven live-provider skips. Type checking, production build and lint passed with the command above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The tests simulate Gemini and GitHub responses, run the real PDF and PNG checks on generated fixtures, and use real reviewer wallet signatures with simulated database and chain state.
 
 The Anchor suite ran against a fresh Agave 4.3.2 validator with disposable wallets and SPL test tokens. The `sBPFv3` default build passed 51 tests and skipped two cases reserved for `short-grace`. The `short-grace` build passed all 53. The new cases verify exact fee rounding, one winning transaction among concurrent settlement requests, concurrent attempts to reuse a milestone, rollback of a rejected plan, and an expired second milestone being reclaimed after the first milestone paid.
 
@@ -67,7 +71,7 @@ Use the wallet and mint setup from the [original rehearsal](winter-evidence.md#v
 npx tsx scripts/evidence-devnet.mjs --local-validator --v2 --milestones --initialize
 ```
 
-Omit `--initialize` once the isolated config and limits exist. Add `--prepare-only` to create two funded records for the browser workflow. For a separately funded Devnet rehearsal, omit `--local-validator` and use the actual Devnet genesis and dedicated deployment.
+Omit `--initialize` once the isolated config and limits exist. Add `--prepare-only` to create two funded records for the browser workflow. Add `--png` to measure matching 1 × 1 and mismatching 2 × 1 PNG fixtures in the same settlement flow. For a separately funded Devnet rehearsal, omit `--local-validator` and use the actual Devnet genesis and dedicated deployment.
 
 The successful app rehearsal used a disposable local validator, a fresh PostgreSQL database, a generated PDF and CSV, and a live read of the pinned public GitHub file. The reviewer used a real disposable wallet signature. Gemini was disabled. Each step used the normal task API and signed Solana transactions.
 
@@ -77,6 +81,8 @@ The successful app rehearsal used a disposable local validator, a fresh PostgreS
 | Changed evidence | Missing CSV row and header, digest mismatch, phrase absent, changed GitHub bytes | 1,000,000 test base units returned to the poster with zero fee. [Signed refund receipt](winter-rubric-v2/refund-receipt.json) |
 
 The test checked both escrow closures, the second escrow staying funded after the first payment, a rejected action signature, a stale evidence hash, a contradictory deterministic ruling, terminal replay, and both on-chain reasoning hashes. [Milestone receipt JSON](winter-rubric-v2/milestone-plan.json)
+
+The second local-validator rehearsal included the PNG clause. It recorded a 1 × 1 match and a 2 × 1 mismatch, then checked the signed payout and refund against the on-chain reasoning hashes. [PNG measurements and transaction receipts](winter-rubric-v2/png-rehearsal.json)
 
 The browser checks covered keyboard activation of the Create actions, the PDF and GitHub citation on a 390px screen, and the refund explanation without horizontal overflow. [Baseline Create at `cfc4ca9`](winter-rubric-v2/create-baseline.jpg) · [Create with v2 rules](winter-rubric-v2/create-v2.jpg) · [Mobile evidence receipt](winter-rubric-v2/mobile-evidence-receipt.jpg) · [Milestone outcomes](winter-rubric-v2/milestone-outcomes.jpg)
 
@@ -96,7 +102,7 @@ From `web/`, run `npx tsx scripts/read-evidence-receipt.mts <app-url> <record-id
 
 | Checklist | Remaining work |
 | --- | --- |
-| 1, 3, 5 | CSV covers rows, headers and exact bytes. Typed value checks need a real acceptance criterion. Images still need dimension checks and any OCR validation. Public website facts need a retrieval policy and private-network, redirect, response-limit, and timeout tests. |
+| 1, 3, 5 | CSV covers rows, headers and exact bytes. Typed value checks need a real acceptance criterion. The image check currently covers PNG dimensions and SHA-256. Other image formats and OCR need a specific use case. Public website facts need a retrieval policy and private-network, redirect, response-limit, and timeout tests. |
 | 7–8, 25 | Gemini draft validation was exercised with simulated responses. Live drafting and accuracy measurements need a confirmed free-tier project and labeled cases. Independent model assessment and checking roles are pending. |
 | 13–17 | Signed disputes need a settlement gate and a tested expiry policy. Revisions, appeals, notifications, and cross-chain reconciliation monitoring are pending. Existing holds, public verifier health and ordinary reclaim remain available. |
 | 18–24 | Duplicate-artifact flags, agent spending and payment authorization, receipt-based portfolios, and certificates need their own workflows. Current checks cover sealed submission mismatches, missing named files, deterministic checks, private credentials, and signed review. |

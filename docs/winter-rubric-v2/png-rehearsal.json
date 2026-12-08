@@ -1,0 +1,62 @@
+{
+  "network": "local validator",
+  "plan": {
+    "address": "AvxNX1kTiqgZedZNy2tFLUroG24sCxFAHf8tEEafN61d",
+    "signature": "nBXAXofcMmzbZh7zQNMaSSgADUGiTJPbbM2S7ibZxd3eCJKaMexKvZ48r3ehbELeRksiVoUzoZY1NgdCDa6Y7Dv",
+    "total": "2000000"
+  },
+  "cases": [
+    {
+      "case": "payout",
+      "evidenceVersion": 2,
+      "task": "6iGiTrmDSPYEAR1Ny5z5ZfF65s7UWhW96tchA636ws8k",
+      "record": "cmxerwy37000630fn7ounxe45",
+      "seal": "5aBd73gpZL1sU279NN5WzGLpVG73RaHk8v7D3GCGnxiF2BJb8eFeFKscDooCTpB6RcXUBAbGKTEGhpHzMT3asNsS",
+      "submitted": "41KbuQALuDvKo5GadfXD6vLKBgkjtwx9zu84evsGFFmgeEa2esG4X24AEajHyr6jUYuoocDzmAoR11kVkEjdsw2h",
+      "settlement": "2F9Ghyfer2q1FNFMFjey4yNemdqoSju2gdVKPxuFaKy7uCDH54WcgDK5mtGEsUFeLYb5pHv7xPjVyVrw8ghAgwsu",
+      "reasoningHash": "8b5380ffeffcecdd640fd80018a2535fc955238a8b145b2aa8081aec502e37b3",
+      "evidenceHash": "7ed3aff876501d34f901ad78b086720be137aeed888718332ab97b371589f25f",
+      "testUnitsToWorker": "980000",
+      "testUnitsToPoster": "0",
+      "feeTestUnits": "20000",
+      "finding": {
+        "file": "preview.png",
+        "kind": "png",
+        "bytes": 69,
+        "index": 4,
+        "method": "measured",
+        "passed": true,
+        "reason": "The PNG header dimensions match.",
+        "sha256": "e878950f8091ec010cf5cc723bdea027a8539cf7147cfea199c2f666232dcd4e",
+        "expected": "1 × 1 px",
+        "observed": "1 × 1 px"
+      }
+    },
+    {
+      "case": "refund",
+      "evidenceVersion": 2,
+      "task": "5ugavdYxFDjkDvxkaPohn8xsUn51fyc78ByeMv32Wid2",
+      "record": "cmxerwza6000730fnaurr7v86",
+      "seal": "3gst5QUzigSovEPKbt7ucYqpskLUXXL4wT2JdJUuPEn6KLPDRFE85KrjXh6oZR3q4ueeDojAqEqw9g4bzJ7vKWZR",
+      "submitted": "5ZyBxumdnwGyX7c7SyKyvZ7EMZpXVbHVc1wQXWWXLvBQ4grEpLgHnLczVRBvytBwhyU9L54SpsPmG7B1UPcWBP46",
+      "settlement": "3bvwPsaaECtwAFrsQEFNXCo8Wv5HVrWc2jdDSRBueYafj7Zve3rYivmNaEGFVxGu89XJPyaU7Mg1Bcww9GWyBC3K",
+      "reasoningHash": "8c2dd96c6069cd9cc41bacb1a9622cc7150859f1abb0ff92ad6b719f3daef447",
+      "evidenceHash": "97a72a3e21797818cdb030a3c078b80685e7790307fbb6a3c4eb50244d36ac1b",
+      "testUnitsToWorker": "0",
+      "testUnitsToPoster": "1000000",
+      "feeTestUnits": "0",
+      "finding": {
+        "file": "preview.png",
+        "kind": "png",
+        "bytes": 72,
+        "index": 4,
+        "method": "measured",
+        "passed": false,
+        "reason": "The PNG header dimensions differ.",
+        "sha256": "61c22ec21b2f44abfca41fac4f76fcbdcde5b69e774043c95ac5a1e32492618b",
+        "expected": "1 × 1 px",
+        "observed": "2 × 1 px"
+      }
+    }
+  ]
+}

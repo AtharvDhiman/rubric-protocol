@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeArtifact, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, serializeEvidence, validateEvidenceClauses } from "../evidence";
 import { sha256Bytes, toHex } from "../hash";
 import { textPdf } from "../../test/fixtures/text-pdf.mjs";
+import { pngFixture } from "../../test/fixtures/png.mjs";
 import { inspectExtendedEvidence } from "./evidence-sources";
 
 const asBytes = (text: string) => new TextEncoder().encode(text);
@@ -68,5 +69,30 @@ describe("pinned GitHub evidence with mocked HTTP", () => {
   it("rejects branch names and worker-supplied hosts as GitHub rule inputs", () => {
     expect(validateEvidenceClauses([EXAMPLE_GITHUB_CLAUSE.replace(/[a-f0-9]{40}/, "main")])).toHaveLength(1);
     expect(validateEvidenceClauses([EXAMPLE_GITHUB_CLAUSE.replace("AtharvDhiman/rubric-protocol", "http://localhost/a")])).toHaveLength(1);
+  });
+});
+
+describe("PNG header measurements with generated PNG fixtures", () => {
+  const rule = "[evidence:v2] PNG preview.png width=1 height=1";
+  const inspect = (bytes: Uint8Array) => inspectExtendedEvidence([rule], packet("preview.png", bytes));
+
+  it("reports exact dimensions and measures the uploaded digest", async () => {
+    expect(await inspect(pngFixture(true))).toMatchObject([{
+      kind: "png", method: "measured", passed: true, expected: "1 × 1 px", observed: "1 × 1 px", sha256: expect.any(String),
+    }]);
+    expect(await inspect(pngFixture(false))).toMatchObject([{ passed: false, expected: "1 × 1 px", observed: "2 × 1 px" }]);
+  });
+
+  it("holds truncated, malformed and unsupported files", async () => {
+    const corrupt = pngFixture(true);
+    corrupt[19] ^= 1;
+    expect(await inspect(corrupt)).toMatchObject([{ passed: null }]);
+    expect(await inspect(pngFixture(true).subarray(0, 33))).toMatchObject([{ passed: null }]);
+    expect(await inspect(asBytes("Only text"))).toMatchObject([{ passed: null }]);
+  });
+
+  it("refuses unsupported dimensions before sealing", () => {
+    expect(validateEvidenceClauses([rule.replace("width=1", "width=0")])).toHaveLength(1);
+    expect(validateEvidenceClauses([rule.replace("height=1", "height=2147483648")])).toHaveLength(1);
   });
 });

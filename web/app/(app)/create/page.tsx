@@ -26,7 +26,7 @@ import { BN } from "@anchor-lang/core";
 import { MetaRow } from "@/components/MetaRow";
 import { Stamp } from "@/components/Stamp";
 import { TxFlow, useTxFlow } from "@/components/TxFlow";
-import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
+import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, EXAMPLE_PNG_CLAUSE, isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
 import { WalletPreflight } from "@/components/WalletPreflight";
 import { SigningNotice } from "@/components/SigningNotice";
 import { RubricDraft } from "./RubricDraft";
@@ -333,11 +333,11 @@ export default function CreatePage() {
             <details style={{ marginTop: 16 }}>
               <summary>Check an evidence file</summary>
               <p>Evidence tasks use test tokens and require an independent reviewer to settle.</p>
-              <p>Check CSV rows and headers, a phrase in a PDF, or a file against a pinned public GitHub commit.</p>
+              <p>Check CSV rows and headers, PDF text, PNG dimensions, or a file from a pinned public GitHub commit.</p>
               <code style={{ overflowWrap: "anywhere" }}>{"[evidence:v1] SHA256 file-name followed by its 64-character lowercase digest"}</code>
               {clauses.filter((clause) => clause.trim()).length < MAX_CLAUSES && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {[["CSV", EXAMPLE_CSV_CLAUSE], ["PDF", EXAMPLE_PDF_CLAUSE], ["GitHub", EXAMPLE_GITHUB_CLAUSE]].map(([label, example]) => (
+                  {[["CSV", EXAMPLE_CSV_CLAUSE], ["PDF", EXAMPLE_PDF_CLAUSE], ["PNG", EXAMPLE_PNG_CLAUSE], ["GitHub", EXAMPLE_GITHUB_CLAUSE]].map(([label, example]) => (
                     <button key={label} type="button" className="btn btn-text" onClick={() =>
                       setClauses((previous) => [...previous.filter((clause) => clause.trim()), example].slice(0, MAX_CLAUSES))
                     }>Add {label} rule</button>

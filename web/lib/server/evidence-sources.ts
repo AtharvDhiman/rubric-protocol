@@ -9,6 +9,7 @@ import {
   parseEvidence, parseExtendedCheck, type ExtendedClauseEvidence, type ExtendedEvidenceCheck,
 } from "../evidence";
 import { normalizeText, toHex } from "../hash";
+import { readPngDimensions } from "./evidence-png";
 
 type PdfObservation =
   | { kind: "found"; page: number; excerpt: string }
@@ -104,14 +105,25 @@ export async function inspectExtendedEvidence(clauses: string[], submission: str
     const finding: ExtendedClauseEvidence = {
       index, kind: check.kind, file: check.file, passed: false,
       method: check.kind === "pdf" ? "extracted" : "measured",
-      expected: check.kind === "pdf" ? check.text : `The bytes at ${check.path} in commit ${check.commit}`,
+      expected: check.kind === "pdf" ? check.text : check.kind === "png" ? `${check.width} × ${check.height} px`
+        : `The bytes at ${check.path} in commit ${check.commit}`,
       observed: bytes ? "File received." : missing,
       reason: bytes ? "File received." : missing,
       ...(bytes ? { bytes: bytes.length, sha256: toHex(sha256(bytes)) } : {}),
     };
     if (check.kind === "github") {
       findings.push(await githubFinding(check, finding));
-    } else if (bytes) {
+    } else if (check.kind === "png" && bytes) {
+      const dimensions = readPngDimensions(bytes);
+      if (dimensions) {
+        const passed = dimensions.width === check.width && dimensions.height === check.height;
+        const observed = `${dimensions.width} × ${dimensions.height} px`;
+        findings.push({ ...finding, passed, observed, reason: passed ? "The PNG header dimensions match." : "The PNG header dimensions differ." });
+      } else {
+        const reason = "The file lacks a complete, checksummed PNG container. Inspect it manually.";
+        findings.push({ ...finding, passed: null, reason, observed: reason });
+      }
+    } else if (check.kind === "pdf" && bytes) {
       const result = await readPdf(bytes, check.text).catch((): PdfObservation => ({ kind: "manual", reason: "PDF text extraction is unavailable." }));
       const reason = result.kind === "manual" ? result.reason
         : result.kind === "found" ? `The required phrase appears on page ${result.page}.`
