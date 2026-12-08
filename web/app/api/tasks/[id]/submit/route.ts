@@ -12,6 +12,8 @@ import { DEMO_MODE, DEMO_WRITE_MESSAGE } from "@/lib/demo";
 import { PublicKey } from "@solana/web3.js";
 import { prisma } from "@/lib/db";
 import { hashSubmissionHex } from "@/lib/hash";
+import { isEvidenceRubric, parseEvidence } from "@/lib/evidence";
+import { evidenceNetworkFailure, hasIndependentReviewer } from "@/lib/server/evidence-network";
 import { verifyWorkerProof } from "@/lib/server/worker-auth";
 import type { WorkerProof } from "@/lib/worker-auth";
 
@@ -105,6 +107,30 @@ export async function POST(
   });
   if (!auth.ok) {
     return NextResponse.json({ error: auth.reason }, { status: auth.status });
+  }
+
+  if (isEvidenceRubric(task.clauses)) {
+    const packet = parseEvidence(content);
+    if (!packet.ok) return NextResponse.json({ error: packet.error }, { status: 400 });
+    const failure = await evidenceNetworkFailure();
+    if (failure) return NextResponse.json(failure.body, { status: failure.status });
+    if (!hasIndependentReviewer(task.creatorAddress, workerAddress)) {
+      return NextResponse.json({ error: "This task needs a reviewer who is neither its poster nor its worker." }, { status: 409 });
+    }
+    // A sealed packet must remain recoverable even if confirm races another stage.
+    // Retrying the same packet is allowed. Replacing a staged packet is not.
+    const { count } = await prisma.task.updateMany({
+      where: {
+        id,
+        state: "OPEN",
+        OR: [{ submissionHash: null }, { submissionHash, workerAddress }],
+      },
+      data: { submissionContent: content, submissionHash, workerAddress },
+    });
+    if (!count) {
+      return NextResponse.json({ error: "Only the already staged evidence packet can be retried." }, { status: 409 });
+    }
+    return NextResponse.json({ id, submissionHash });
   }
 
   // Nobody but the worker who staged it may replace a submission. Signature or

@@ -31,6 +31,9 @@ import { DEMO_MODE, DEMO_WRITE_MESSAGE } from "@/lib/demo";
 import type { Prisma } from "@prisma/client";
 import { prisma, serializeBigInts } from "@/lib/db";
 import { hashVerdictHex } from "@/lib/hash";
+import { isEvidenceRubric } from "@/lib/evidence";
+import { evidenceNetworkFailure } from "@/lib/server/evidence-network";
+import { holdEvidenceTask } from "@/lib/server/evidence-review";
 import { runVerdict } from "@/lib/verifier";
 import { operationalHold } from "@/lib/holds";
 import {
@@ -63,6 +66,12 @@ export async function POST(
   const prepared = await prepareRuling(id, { label: "verify" });
   if (!prepared.ok) return respond(prepared.failure);
   const { task, creator } = prepared.ready;
+
+  if (isEvidenceRubric(task.clauses)) {
+    const failure = await evidenceNetworkFailure();
+    if (failure) return respond(failure);
+    return NextResponse.json(await holdEvidenceTask(prepared.ready));
+  }
 
   // --- 2. PREFLIGHT. Can the verifier actually settle what is about to be decided?
   //

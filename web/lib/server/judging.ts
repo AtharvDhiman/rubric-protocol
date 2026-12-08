@@ -4,6 +4,7 @@ import { PublicKey } from "@solana/web3.js";
 import type { Prisma, Task } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { hashRubricHex, hashSubmissionHex, hashVerdict, hashVerdictHex } from "@/lib/hash";
+import { isEvidenceRubric } from "@/lib/evidence";
 import { operationalHold } from "@/lib/holds";
 import { hideSampleOnMainnet } from "@/lib/sample-data";
 import { fetchTask, sendVerdict, type OnChainTask } from "@/lib/server/program";
@@ -114,6 +115,11 @@ export async function prepareRuling(
       },
     });
     return fail(409, { error: "Sealed clause mismatch. The task has been held." });
+  }
+
+  if (isEvidenceRubric(task.clauses) && (!onChain.submissionHashHex ||
+      onChain.worker?.toBase58() !== task.workerAddress || onChain.mint.toBase58() !== task.mint)) {
+    return fail(409, { error: "The evidence task does not match the sealed submission, worker, or mint." });
   }
 
   // --- ...and so must the submission -----------------------------------------------

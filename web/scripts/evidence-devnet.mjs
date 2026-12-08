@@ -1,0 +1,214 @@
+/**
+ * Verify the evidence workflow against a dedicated Devnet Rubric deployment.
+ * Use disposable Devnet keypairs and test tokens only. See docs/winter-evidence.md.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Keypair, Connection, PublicKey, SystemProgram, VersionedTransaction } from "@solana/web3.js";
+import { AnchorProvider, Program } from "@anchor-lang/core";
+import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import bs58 from "bs58";
+import { createRequire } from "node:module";
+import { EXAMPLE_CSV_CLAUSE, encodeArtifact, serializeEvidence } from "../lib/evidence.ts";
+import { fromHex, hashRubricHex, hashSubmissionHex, hashVerdictHex, sha256Bytes, toHex } from "../lib/hash.ts";
+import { decisionHash, reviewAuthMessage } from "../lib/review.ts";
+import { workerAuthMessage } from "../lib/worker-auth.ts";
+
+const require = createRequire(import.meta.url);
+const BN = require("bn.js");
+const rpc = new Connection(process.env.NEXT_PUBLIC_RPC_URL || "https://api.devnet.solana.com", "confirmed");
+const app = new URL(process.env.EVIDENCE_APP || "http://127.0.0.1:4317");
+const idl = JSON.parse(readFileSync(process.env.EVIDENCE_IDL || "lib/idl/rubric.json", "utf8"));
+const programId = new PublicKey(idl.address);
+const pda = (...seeds) => PublicKey.findProgramAddressSync(seeds, programId)[0];
+const config = pda(Buffer.from("config"));
+const limits = pda(Buffer.from("limits"));
+
+function signer(role) {
+  const file = process.env["EVIDENCE_" + role.toUpperCase() + "_FILE"];
+  assert(file, "Missing disposable Devnet key file for " + role);
+  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(file, "utf8"))));
+}
+
+function programFor(signer) {
+  return new Program(idl, new AnchorProvider(rpc, {
+    publicKey: signer.publicKey,
+    async signTransaction(tx) {
+      if (tx instanceof VersionedTransaction) tx.sign([signer]);
+      else tx.partialSign(signer);
+      return tx;
+    },
+  }, { commitment: "confirmed" }));
+}
+
+async function post(path, body, expected = 200) {
+  const response = await fetch(new URL(path, app), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+    signal: AbortSignal.timeout(75_000),
+  });
+  const payload = await response.json();
+  assert.equal(response.status, expected, path + " " + JSON.stringify(payload));
+  return payload;
+}
+
+function proof(signer, message, issuedAt) {
+  return { signature: bs58.encode(ed25519.sign(new TextEncoder().encode(message), signer.secretKey.slice(0, 32))), issuedAt };
+}
+
+assert.equal(await rpc.getGenesisHash(), "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "Devnet required");
+assert.equal(app.hostname, "127.0.0.1", "Run the isolated app on loopback");
+const poster = signer("poster");
+const worker = signer("worker");
+const verifier = signer("verifier");
+const reviewer = signer("reviewer");
+assert.equal(new Set([poster, worker, verifier, reviewer].map((key) => key.publicKey.toBase58())).size, 4);
+const posterProgram = programFor(poster);
+const workerProgram = programFor(worker);
+const deployment = await rpc.getAccountInfo(programId);
+assert(deployment?.executable, "A dedicated executable Devnet program is required");
+if (process.argv.includes("--initialize")) {
+  assert(process.env.EVIDENCE_IDL, "Pass the isolated Devnet IDL explicitly");
+  const admin = signer("admin");
+  const mint = new PublicKey(process.env.NEXT_PUBLIC_USDC_MINT);
+  const feeRecipient = new PublicKey(process.env.EVIDENCE_FEE_RECIPIENT);
+  const programData = PublicKey.findProgramAddressSync([programId.toBuffer()], deployment.owner)[0];
+  const adminProgram = programFor(admin);
+  if (!(await rpc.getAccountInfo(config))) {
+    const initialized = await adminProgram.methods.initializeConfig(verifier.publicKey, mint, 200, feeRecipient)
+      .accounts({ admin: admin.publicKey, config, program: programId, programData, systemProgram: SystemProgram.programId }).rpc();
+    console.log("CONFIG", initialized);
+  }
+  if (!(await rpc.getAccountInfo(limits))) {
+    const initialized = await adminProgram.methods.initializeLimits(new BN(5_000_000))
+      .accounts({ admin: admin.publicKey, config, limits, systemProgram: SystemProgram.programId }).rpc();
+    console.log("LIMITS", initialized);
+  }
+}
+const settings = await posterProgram.account.config.fetch(config);
+const guard = await posterProgram.account.limits.fetch(limits);
+const mint = settings.bountyMint;
+const ata = (owner) => getAssociatedTokenAddressSync(mint, owner, true);
+const balance = async (owner) => (await getAccount(rpc, ata(owner))).amount;
+const feeDestination = settings.feeDestination;
+assert(await rpc.getAccountInfo(ata(feeDestination)), "Create the test fee recipient token account first");
+assert(settings.verifierAuthority.equals(verifier.publicKey), "The disposable verifier must match the tested Devnet config");
+assert(!guard.paused, "The test program is paused");
+const unit = 1_000_000n;
+const fee = unit * BigInt(settings.feeBps) / 10_000n;
+const posterTokens = await balance(poster.publicKey);
+console.log(JSON.stringify({
+  cluster: "devnet",
+  slot: await rpc.getSlot(),
+  program: programId.toBase58(),
+  mint: mint.toBase58(),
+  feeBps: settings.feeBps,
+  posterTestUnits: posterTokens.toString(),
+  posterLamports: await rpc.getBalance(poster.publicKey),
+  workerLamports: await rpc.getBalance(worker.publicKey),
+  verifierLamports: await rpc.getBalance(verifier.publicKey),
+  reviewer: reviewer.publicKey.toBase58(),
+}));
+if (process.argv.includes("--probe")) process.exit(0);
+assert(posterTokens >= unit * 2n, "Two test bounties require two test tokens");
+
+const title = "Winter evidence rehearsal";
+const goodCsv = "id,status\n1,done\n2,done\n";
+const expectedDigest = toHex(sha256Bytes(goodCsv));
+const clauses = [
+  EXAMPLE_CSV_CLAUSE,
+  "[evidence:v1] SHA256 results.csv " + expectedDigest,
+  "The public notes name one reproducible lesson from the verification.",
+];
+const notes = "Run the same check on both CSVs to see that a missing column cannot be excused by public notes.";
+const workerAddress = worker.publicKey.toBase58();
+const reviewerAddress = reviewer.publicKey.toBase58();
+
+for (const shouldPass of [true, false]) {
+  const creatorAddress = poster.publicKey.toBase58();
+  const deadline = Math.floor(Date.now() / 1000) + 3600;
+  const draft = await post("/api/tasks", {
+    title, clauses, creatorAddress, deadline, category: "Content", mint: mint.toBase58(), bountyAmount: unit.toString(),
+  }, 201);
+  const taskId = new BN(draft.taskId);
+  const task = pda(Buffer.from("task"), poster.publicKey.toBuffer(), taskId.toArrayLike(Buffer, "le", 8));
+  const escrow = ata(task);
+  const workerAta = ata(worker.publicKey);
+  const before = {
+    poster: await balance(poster.publicKey),
+    worker: await balance(worker.publicKey),
+    fee: await balance(feeDestination),
+  };
+  assert.equal(draft.rubricHash, hashRubricHex({ title, clauses }));
+
+  const seal = await posterProgram.methods.createTask(taskId, Array.from(fromHex(draft.rubricHash)), new BN(unit.toString()), new BN(deadline))
+    .accounts({ creator: poster.publicKey, task, mint, creatorTokenAccount: ata(poster.publicKey) }).rpc();
+  console.log("SEALED", shouldPass ? "pass" : "fail", task.toBase58(), seal);
+  const confirm = (signature, kind) => post("/api/tasks/confirm", { id: draft.id, signature, kind });
+  assert.equal((await confirm(seal, "create")).state, "OPEN");
+  assert.equal(await balance(task), unit);
+
+  const csv = shouldPass ? goodCsv : "id,result\n1,done\n";
+  const content = serializeEvidence(notes, [encodeArtifact("results.csv", new TextEncoder().encode(csv))]);
+  const submissionHash = hashSubmissionHex(content);
+  const issuedAt = new Date().toISOString();
+  const auth = proof(worker, workerAuthMessage({ taskId: draft.id, workerAddress, submissionHash, issuedAt }), issuedAt);
+  const staged = await post("/api/tasks/" + draft.id + "/submit", { content, workerAddress, proof: auth });
+  assert.equal(staged.submissionHash, submissionHash);
+  const submitted = await workerProgram.methods.submitWork(Array.from(fromHex(submissionHash)))
+    .accounts({ worker: worker.publicKey, task, mint, workerTokenAccount: workerAta }).rpc();
+  console.log("SUBMITTED", draft.id, submitted);
+  const unrelated = await post("/api/tasks/confirm", { id: draft.id, signature: seal, kind: "submit" }, 409);
+  assert.match(unrelated.error, /does not confirm/);
+  assert.equal((await confirm(submitted, "submit")).state, "SUBMITTED");
+
+  const verified = await post("/api/tasks/" + draft.id + "/verify");
+  assert.equal(verified.outcome, "needs_manual_review");
+  assert.equal(verified.evidence.submissionHash, submissionHash);
+  assert.equal(verified.evidence.findings[0].passed, shouldPass);
+  assert.equal(verified.evidence.findings[0].rows, shouldPass ? 2 : 1);
+  assert.deepEqual(verified.evidence.findings[0].missingColumns, shouldPass ? [] : ["status"]);
+  assert.equal(verified.evidence.findings[1].kind, "sha256");
+  assert.equal(verified.evidence.findings[1].passed, shouldPass);
+  assert.equal(await balance(task), unit);
+  assert.equal((await confirm(submitted, "submit")).state, "HELD");
+  console.log("HELD", JSON.stringify(verified.evidence));
+
+  const decide = (passed, expected) => {
+    const issuedAt = new Date().toISOString();
+    const decision = {
+      clauses: [
+        { index: 0, passed, reason: verified.evidence.findings[0].reason },
+        { index: 1, passed: shouldPass, reason: verified.evidence.findings[1].reason },
+        { index: 2, passed: true, reason: "The notes describe how to reproduce the CSV comparison." },
+      ],
+      summary: "Reviewed the sealed evidence and its public notes.",
+    };
+    const message = reviewAuthMessage({ taskId: draft.id, reviewerAddress, decisionHash: decisionHash(decision), issuedAt });
+    return post("/api/tasks/" + draft.id + "/review", {
+      reviewerAddress, decision, proof: proof(reviewer, message, issuedAt),
+    }, expected);
+  };
+  assert.equal((await decide(!shouldPass, 400)).code, "EVIDENCE_CONFLICT");
+  assert.equal(await balance(task), unit);
+  const ruling = await decide(shouldPass, 200);
+  assert.equal(ruling.state, shouldPass ? "SETTLED" : "REFUNDED");
+  console.log("RULED", ruling.state, ruling.signature);
+  const account = await posterProgram.account.task.fetch(task);
+  assert.equal(toHex(Uint8Array.from(account.verdict.reasoningHash)), hashVerdictHex(ruling.verdict));
+  assert.equal(await rpc.getAccountInfo(escrow), null);
+  assert.equal(await balance(poster.publicKey), before.poster - (shouldPass ? unit : 0n));
+  assert.equal(await balance(worker.publicKey), before.worker + (shouldPass ? unit - fee : 0n));
+  assert.equal(await balance(feeDestination), before.fee + (shouldPass ? fee : 0n));
+  const replay = await decide(shouldPass, 409);
+  assert(replay.error);
+  console.log("PROVED", JSON.stringify({
+    case: shouldPass ? "payout" : "refund",
+    task: task.toBase58(), record: draft.id, seal, submitted, settlement: ruling.signature,
+    reasoningHash: hashVerdictHex(ruling.verdict), testUnitsToWorker: shouldPass ? (unit - fee).toString() : "0",
+    testUnitsToPoster: shouldPass ? "0" : unit.toString(),
+    feeTestUnits: shouldPass ? fee.toString() : "0",
+  }));
+}

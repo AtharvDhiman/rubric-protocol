@@ -16,6 +16,8 @@ import { serializeBigInts } from "@/lib/db";
 import { refundWasRuling } from "@/lib/outcome";
 import { withoutSamples } from "@/lib/sample-data";
 import { hashRubricHex, validateRubric } from "@/lib/hash";
+import { isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
+import { evidenceNetworkFailure, hasIndependentReviewer } from "@/lib/server/evidence-network";
 import { CATEGORIES } from "@/lib/constants";
 import { evaluateCreate, refusalStatus } from "@/lib/limits";
 import { fetchLimits } from "@/lib/server/program";
@@ -69,7 +71,7 @@ export async function POST(request: Request) {
 
   // The same validation the UI runs, applied again here. A client-side check is
   // a courtesy; this one is the rule.
-  const problems = validateRubric({ title, clauses });
+  const problems = [...validateRubric({ title, clauses }), ...validateEvidenceClauses(clauses)];
   if (problems.length > 0) {
     return badRequest("The rubric is not valid.", { problems });
   }
@@ -84,6 +86,14 @@ export async function POST(request: Request) {
     return badRequest("bountyAmount must be an integer string in base units.");
   }
   if (bounty <= 0n) return badRequest("bountyAmount must be greater than zero.");
+
+  if (isEvidenceRubric(clauses)) {
+    const failure = await evidenceNetworkFailure();
+    if (failure) return NextResponse.json(failure.body, { status: failure.status });
+    if (!hasIndependentReviewer(creatorAddress)) {
+      return NextResponse.json({ error: "Evidence tasks require an independent reviewer on this deployment." }, { status: 503 });
+    }
+  }
 
   // The cap and the pause switch live on-chain, and `create_task` enforces both.
   // Ask the chain rather than a constant, so the answer a poster gets here is the

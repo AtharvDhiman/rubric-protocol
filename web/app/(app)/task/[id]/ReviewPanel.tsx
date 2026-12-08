@@ -33,10 +33,14 @@ import {
   validateDecision,
 } from "@/lib/review";
 
+import type { ClauseEvidence } from "@/lib/evidence";
+
 type Choice = "" | "pass" | "fail";
 type Phase = "idle" | "signing" | "submitting" | "done" | "error";
 
-export function ReviewPanel({ taskId, clauses }: { taskId: string; clauses: string[] }) {
+export function ReviewPanel({ taskId, clauses, findings = [] }: {
+  taskId: string; clauses: string[]; findings?: ClauseEvidence[];
+}) {
   const router = useRouter();
   const { publicKey, signMessage } = useWallet();
   const address = publicKey?.toBase58();
@@ -71,11 +75,16 @@ export function ReviewPanel({ taskId, clauses }: { taskId: string; clauses: stri
 
   const busy = phase === "signing" || phase === "submitting";
 
+  const findingAt = (index: number) => findings.find((finding) => finding.index === index);
   const raw = {
-    clauses: clauses.map((_, i) => ({ index: i, passed: choices[i] === "pass", reason: reasons[i] ?? "" })),
+    clauses: clauses.map((_, i) => ({
+      index: i,
+      passed: findingAt(i)?.passed ?? (choices[i] === "pass"),
+      reason: findingAt(i)?.reason ?? reasons[i],
+    })),
     summary,
   };
-  const allMarked = choices.every((c) => c !== "");
+  const allMarked = choices.every((choice, index) => Boolean(findingAt(index)) || choice !== "");
   const parsed = validateDecision(raw, clauses.length);
   // What the ruling WOULD do, shown only once it is complete and valid.
   const preview = allMarked && parsed.ok ? (decisionApproves(parsed.value) ? "approve" : "reject") : null;
@@ -161,46 +170,55 @@ export function ReviewPanel({ taskId, clauses }: { taskId: string; clauses: stri
         reviewer cannot rule on a task they posted or worked on.
       </p>
 
-      {clauses.map((clause, i) => (
-        <div key={i} style={{ marginTop: 24 }}>
-          <div style={{ fontSize: 14 }}>
-            <span className="data">{String(i + 1).padStart(2, "0")}</span> {clause}
+      {clauses.map((clause, i) => {
+        const finding = findingAt(i);
+        return (
+          <div key={i} style={{ marginTop: 24 }}>
+            <div style={{ fontSize: 14 }}>
+              <span className="data">{String(i + 1).padStart(2, "0")}</span> {clause}
+            </div>
+            {finding ? (
+              <p>{finding.passed ? "Pass" : "Fail"} · {finding.reason}</p>
+            ) : (
+              <>
+                <label htmlFor={`verdict-${i}`} className="label" style={{ display: "block", marginTop: 12 }}>
+                  CLAUSE {i + 1} RULING
+                </label>
+                <select
+                  id={`verdict-${i}`}
+                  className="field"
+                  value={choices[i]}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setChoices((prev) => prev.map((c, j) => (j === i ? (event.target.value as Choice) : c)))
+                  }
+                  style={{ marginTop: 8 }}
+                >
+                  <option value="">Not ruled on</option>
+                  <option value="pass">Passes</option>
+                  <option value="fail">Fails</option>
+                </select>
+                <label htmlFor={`reason-${i}`} className="label" style={{ display: "block", marginTop: 12 }}>
+                  REASON (PUBLIC)
+                </label>
+                <textarea
+                  id={`reason-${i}`}
+                  className="field field-clause"
+                  rows={2}
+                  maxLength={MAX_REASON_LENGTH}
+                  value={reasons[i]}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setReasons((prev) => prev.map((r, j) => (j === i ? event.target.value : r)))
+                  }
+                  placeholder="Cite what in the submission drove this ruling."
+                  style={{ marginTop: 8, overflow: "auto" }}
+                />
+              </>
+            )}
           </div>
-          <label htmlFor={`verdict-${i}`} className="label" style={{ display: "block", marginTop: 12 }}>
-            CLAUSE {i + 1} RULING
-          </label>
-          <select
-            id={`verdict-${i}`}
-            className="field"
-            value={choices[i]}
-            disabled={busy}
-            onChange={(event) =>
-              setChoices((prev) => prev.map((c, j) => (j === i ? (event.target.value as Choice) : c)))
-            }
-            style={{ marginTop: 8 }}
-          >
-            <option value="">Not ruled on</option>
-            <option value="pass">Passes</option>
-            <option value="fail">Fails</option>
-          </select>
-          <label htmlFor={`reason-${i}`} className="label" style={{ display: "block", marginTop: 12 }}>
-            REASON (PUBLIC)
-          </label>
-          <textarea
-            id={`reason-${i}`}
-            className="field field-clause"
-            rows={2}
-            maxLength={MAX_REASON_LENGTH}
-            value={reasons[i]}
-            disabled={busy}
-            onChange={(event) =>
-              setReasons((prev) => prev.map((r, j) => (j === i ? event.target.value : r)))
-            }
-            placeholder="Cite what in the submission drove this ruling."
-            style={{ marginTop: 8, overflow: "auto" }}
-          />
-        </div>
-      ))}
+        );
+      })}
 
       <label htmlFor="review-summary" className="label" style={{ display: "block", marginTop: 24 }}>
         SUMMARY (PUBLIC)

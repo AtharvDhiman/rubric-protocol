@@ -27,6 +27,10 @@ import { TxFlow, useTxFlow } from "@/components/TxFlow";
 import { WalletPreflight } from "@/components/WalletPreflight";
 import { SigningNotice } from "@/components/SigningNotice";
 import { fromHex, hashSubmissionHex } from "@/lib/hash";
+import {
+  encodeArtifact, MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, MAX_EVIDENCE_NOTES,
+  parseEvidence, serializeEvidence, type Artifact,
+} from "@/lib/evidence";
 import { workerAuthMessage } from "@/lib/worker-auth";
 import bs58 from "bs58";
 import { methodsOf } from "@/lib/anchor-methods";
@@ -34,8 +38,14 @@ import { methodsOf } from "@/lib/anchor-methods";
 export function SubmitWorkPanel({
   taskId,
   closed,
+  evidenceMode,
+  stagedNotes = "",
+  stagedFiles = [],
 }: {
   taskId: string;
+  evidenceMode: boolean;
+  stagedNotes?: string;
+  stagedFiles?: Artifact[];
   /**
    * Computed on the server. Reading the clock during render is impure and makes
    * the first client render disagree with the server's HTML.
@@ -52,7 +62,8 @@ export function SubmitWorkPanel({
   // separate server-side phase that happens once the chain says "Submitted".
   const [judging, setJudging] = useState(false);
 
-  const [content, setContent] = useState("");
+  const [notes, setNotes] = useState(stagedNotes);
+  const [files, setFiles] = useState<File[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function onSubmit() {
@@ -62,7 +73,7 @@ export function SubmitWorkPanel({
       setProblem("Connect a wallet before submitting.");
       return;
     }
-    if (content.trim().length === 0) {
+    if (!evidenceMode && notes.trim().length === 0) {
       setProblem("A submission cannot be empty.");
       return;
     }
@@ -75,6 +86,19 @@ export function SubmitWorkPanel({
 
     await run(async (tx) => {
       tx.preparing();
+      let content = notes;
+      if (evidenceMode) {
+        if (files.length > MAX_ARTIFACTS || files.reduce((total, file) => total + file.size, 0) > MAX_ARTIFACT_BYTES) {
+          throw new Error("Choose up to four files, totaling at most 12,000 bytes.");
+        }
+        if (!stagedFiles.length && !files.length) throw new Error("Choose at least one evidence file.");
+        const artifacts = stagedFiles.length ? stagedFiles : await Promise.all(files.map(async (file) =>
+          encodeArtifact(file.name, new Uint8Array(await file.arrayBuffer()))
+        ));
+        content = serializeEvidence(notes, artifacts);
+        const packet = parseEvidence(content);
+        if (!packet.ok) throw new Error(packet.error);
+      }
 
       // Step 0 - prove this wallet is the one submitting.
       //
@@ -157,7 +181,7 @@ export function SubmitWorkPanel({
         return;
       }
 
-      tx.done(signature, "Your submission is sealed on-chain. Sending it to the judge.");
+      tx.done(signature, evidenceMode ? "Your evidence is sealed on-chain." : "Your submission is sealed on-chain. Sending it to the judge.");
 
       // Step 3 - RUN THE JUDGE. Nothing else in the app calls this, and the
       // whole product is "submit, get judged, get paid": without this the task
@@ -193,19 +217,37 @@ export function SubmitWorkPanel({
   return (
     <div>
       <p style={{ fontSize: 15, color: "var(--text-muted)", marginTop: 0 }}>
-        Nothing submitted yet. Deliver against the sealed clauses on the left —
-        the judge will read only those.
+        {evidenceMode
+          ? "Upload only public evidence. File names must match the sealed clauses."
+          : "Nothing submitted yet. Deliver against the sealed clauses on the left."}
       </p>
 
+      {evidenceMode && (stagedFiles.length ? (
+        <p>The staged packet is ready to retry with the same wallet.</p>
+      ) : (
+        <div>
+          <label htmlFor="evidence-files">Evidence files (up to four, 12,000 bytes total)</label>
+          <input
+            id="evidence-files"
+            type="file"
+            multiple
+            className="field"
+            disabled={busy}
+            onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+          />
+        </div>
+      ))}
       <label htmlFor="submission" className="label" style={{ display: "block", marginTop: 20 }}>
-        YOUR SUBMISSION
+        {evidenceMode ? "PUBLIC NOTES (OPTIONAL)" : "YOUR SUBMISSION"}
       </label>
       <textarea
         id="submission"
         className="field field-clause"
         rows={7}
-        value={content}
-        onChange={(event) => setContent(event.target.value)}
+        value={notes}
+        disabled={busy || stagedFiles.length > 0}
+        maxLength={evidenceMode ? MAX_EVIDENCE_NOTES : undefined}
+        onChange={(event) => setNotes(event.target.value)}
         placeholder="Describe or paste what you delivered."
         style={{ marginTop: 8, overflow: "auto" }}
       />
@@ -242,7 +284,7 @@ export function SubmitWorkPanel({
           className="label"
           style={{ marginTop: 12, color: "var(--text-muted)" }}
         >
-          The judge is reading your submission against the sealed clauses.
+          {evidenceMode ? "Checking your evidence against the sealed clauses." : "The judge is reading your submission against the sealed clauses."}
         </p>
       )}
     </div>

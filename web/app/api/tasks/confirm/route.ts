@@ -16,6 +16,8 @@ import { NextResponse } from "next/server";
 import { DEMO_MODE, DEMO_WRITE_MESSAGE } from "@/lib/demo";
 import { PublicKey } from "@solana/web3.js";
 import { prisma } from "@/lib/db";
+import { isEvidenceRubric } from "@/lib/evidence";
+import { evidenceConfirmationMatches, evidenceNetworkFailure } from "@/lib/server/evidence-network";
 import { fetchTask, transactionSucceeded } from "@/lib/server/program";
 
 export const runtime = "nodejs";
@@ -49,13 +51,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Task not found." }, { status: 404 });
   }
 
-  // 1. Did the transaction actually land?
-  const landed = await transactionSucceeded(signature);
-  if (!landed.ok) {
-    return NextResponse.json(
-      { error: landed.reason ?? "Transaction could not be confirmed." },
-      { status: 409 }
-    );
+  const evidenceMode = isEvidenceRubric(task.clauses);
+  if (evidenceMode) {
+    const failure = await evidenceNetworkFailure();
+    if (failure) return NextResponse.json(failure.body, { status: failure.status });
+    try {
+      if (!(await evidenceConfirmationMatches(signature, step, task.creatorAddress, task.onchainTaskId))) {
+        return NextResponse.json({ error: "The transaction does not confirm this task action." }, { status: 409 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Could not read the evidence transaction. Try again shortly." }, { status: 503 });
+    }
+  } else {
+    const landed = await transactionSucceeded(signature);
+    if (!landed.ok) {
+      return NextResponse.json(
+        { error: landed.reason ?? "Transaction could not be confirmed." },
+        { status: 409 }
+      );
+    }
   }
 
   // 2. What does the chain actually say about this task?
@@ -107,6 +121,11 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
+    if (evidenceMode) {
+      await prisma.task.updateMany({ where: { id, state: "PENDING" }, data: { state: "OPEN", txCreate: signature } });
+      const current = await prisma.task.findUniqueOrThrow({ where: { id }, select: { state: true } });
+      return NextResponse.json({ id, state: current.state });
+    }
     const updated = await prisma.task.update({
       where: { id },
       data: { state: "OPEN", txCreate: signature },
@@ -157,6 +176,19 @@ export async function POST(request: Request) {
       },
       { status: 409 }
     );
+  }
+
+  if (evidenceMode) {
+    const workerAddress = onChain.worker?.toBase58();
+    if (!workerAddress || workerAddress !== task.workerAddress) {
+      return NextResponse.json({ error: "The on-chain worker does not match the staged evidence." }, { status: 409 });
+    }
+    await prisma.task.updateMany({
+      where: { id, state: "OPEN", submissionHash: task.submissionHash, workerAddress },
+      data: { state: "SUBMITTED", txSubmit: signature, submittedAt: new Date() },
+    });
+    const current = await prisma.task.findUniqueOrThrow({ where: { id }, select: { state: true } });
+    return NextResponse.json({ id, state: current.state });
   }
 
   const updated = await prisma.task.update({

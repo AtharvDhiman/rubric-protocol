@@ -15,6 +15,9 @@ import { ClauseList } from "@/components/ClauseList";
 import { MetaRow } from "@/components/MetaRow";
 import { Stamp } from "@/components/Stamp";
 import { CopyButton } from "@/components/CopyButton";
+import { isEvidenceRubric, parseEvidence, type ClauseEvidence } from "@/lib/evidence";
+import { EvidenceFiles } from "./EvidenceFiles";
+import { CheckEvidenceButton } from "./CheckEvidenceButton";
 import { SubmitWorkPanel } from "./SubmitWorkPanel";
 import { ReclaimPanel } from "./ReclaimPanel";
 import { ReviewPanel } from "./ReviewPanel";
@@ -133,6 +136,10 @@ export default async function TaskPage({
     );
   }
 
+  const evidenceMode = isEvidenceRubric(task.clauses);
+  const bountyUnit = evidenceMode ? "Devnet test tokens" : "USDC";
+  const parsedEvidence = evidenceMode && task.submissionContent ? parseEvidence(task.submissionContent) : null;
+  const packet = parsedEvidence?.ok ? parsedEvidence.packet : null;
   const recordNumber = formatRecordNumber(task.onchainTaskId);
   const verdict = task.verdictJson as null | {
     approved: boolean;
@@ -140,6 +147,11 @@ export default async function TaskPage({
     summary: string;
     /** The AI's model id, or `human:<address>` for a ruling by a reviewer. */
     model?: string;
+    evidence?: {
+      submissionHash: string;
+      findings: ClauseEvidence[];
+      advisory?: { model: string; clauses: Array<{ index: number; passed: boolean; reason: string }> };
+    };
     clauses: Array<{ index: number; passed: boolean; reason: string }>;
   };
 
@@ -216,7 +228,7 @@ export default async function TaskPage({
         <span className="label">
           ESCROW{" "}
           <span className="data" style={{ color: "var(--text)" }}>
-            {formatUsdc(task.bountyAmount)} USDC
+            {formatUsdc(task.bountyAmount)} {bountyUnit}
           </span>
         </span>
         <span className="label">
@@ -323,7 +335,7 @@ export default async function TaskPage({
             SUBMISSION
           </h2>
 
-          {task.submissionContent ? (
+          {task.submissionContent && !(evidenceMode && task.state === "OPEN") ? (
             <div
               style={{
                 border: "1px solid var(--hairline)",
@@ -345,10 +357,11 @@ export default async function TaskPage({
                   lineHeight: 1.6,
                 }}
               >
-                {task.submissionContent.length > 900
-                  ? `${task.submissionContent.slice(0, 900)}…`
-                  : task.submissionContent}
+                {evidenceMode ? (packet?.notes || "No public notes.") : (
+                  task.submissionContent.length > 900 ? `${task.submissionContent.slice(0, 900)}…` : task.submissionContent
+                )}
               </p>
+              {packet && <EvidenceFiles files={packet.artifacts} />}
               {task.submissionHash && (
                 <div className="data" style={{ fontSize: 12, color: "var(--text-muted)" }}>
                   {truncateHash(task.submissionHash)}
@@ -359,6 +372,9 @@ export default async function TaskPage({
             <SubmitWorkPanel
               taskId={task.id}
               closed={windowClosed}
+              evidenceMode={evidenceMode}
+              stagedNotes={packet?.notes}
+              stagedFiles={packet?.artifacts}
             />
           )}
 
@@ -371,14 +387,47 @@ export default async function TaskPage({
             awaitingVerdict={awaitingVerdict}
           />
 
+          {verdict?.evidence && (
+            <section aria-label="Clause evidence" style={{ marginTop: 28 }}>
+              <h2 className="label">CLAUSE EVIDENCE</h2>
+              <ul>
+                {verdict.evidence.findings.map((finding) => (
+                  <li key={finding.index} style={{ marginBlock: 12 }}>
+                    <strong>Clause {finding.index + 1} · {finding.passed ? "Pass" : "Fail"}</strong>
+                    <div>{finding.file} · {finding.reason}</div>
+                    {finding.sha256 && (
+                      <div style={{ overflowWrap: "anywhere" }}>
+                        {finding.bytes} bytes · SHA-256 <code>{finding.sha256}</code>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {verdict.evidence.advisory && (
+                <details>
+                  <summary>AI suggestions from public notes ({verdict.evidence.advisory.model})</summary>
+                  <ul>
+                    {verdict.evidence.advisory.clauses.map((clause) => (
+                      <li key={clause.index}>
+                        Clause {clause.index + 1} · {clause.passed ? "Suggested pass" : "Suggested fail"} · {clause.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          )}
+
           {/* ---- The verdict ---- */}
           {task.state === "SUBMITTED" && (
             <div style={{ marginTop: 32 }}>
               <Stamp variant="inReview" />
               <p style={{ fontSize: 14, color: "var(--text-2)", marginTop: 16 }}>
-                The judge is reading this submission against the sealed clauses.
-                Nothing moves until it has ruled on every one of them.
+                {evidenceMode
+                  ? "Evidence checks are pending. A signed review is required to settle the escrow."
+                  : "The judge is reading this submission against the sealed clauses. Nothing moves until it has ruled on every one of them."}
               </p>
+              {evidenceMode && <CheckEvidenceButton taskId={task.id} />}
             </div>
           )}
 
@@ -401,7 +450,7 @@ export default async function TaskPage({
                   enforces that they never promise a reviewer or a re-run that
                   nothing delivers. */}
               <p style={{ fontSize: 14, color: "var(--text-2)", marginTop: 16 }}>
-                <strong>{copy.lead}</strong> {copy.detail}
+                {evidenceMode ? "Escrow is locked pending a signed review." : <><strong>{copy.lead}</strong> {copy.detail}</>}
               </p>
               <p style={{ fontSize: 14, color: "var(--text-2)", marginTop: 8 }}>
                 {copy.notRejected}
@@ -424,7 +473,7 @@ export default async function TaskPage({
               {/* Renders nothing unless the connected wallet is a reviewer. The
                   public copy above promises no reviewer, because whether one will
                   look is not something this page can know. */}
-              <ReviewPanel taskId={task.id} clauses={task.clauses} />
+              <ReviewPanel taskId={task.id} clauses={task.clauses} findings={verdict?.evidence?.findings} />
             </div>
           )}
 
@@ -438,12 +487,12 @@ export default async function TaskPage({
                 a rejection of the work.
               </p>
               <p className="label" style={{ marginTop: 20 }}>
-                RETURNED TO POSTER · {formatUsdc(task.bountyAmount)} USDC
+                RETURNED TO POSTER · {formatUsdc(task.bountyAmount)} {bountyUnit}
               </p>
             </div>
           )}
 
-          {verdict && !reclaimedNoRuling && (
+          {verdict && !reclaimedNoRuling && (!evidenceMode || decided) && (
             <div style={{ marginTop: 32 }}>
               {/* The judge and its reading, as one statement.
 
@@ -453,7 +502,7 @@ export default async function TaskPage({
                   unjudged one never schedules a frame at all. The figures beside
                   it say the same thing in mono - which is the redundancy rule
                   the whole status system runs on, applied to the rig. */}
-              <div className="verdict-oracle">
+              {!evidenceMode && <div className="verdict-oracle">
                 {/* Drawn on the PLATE, not in a dark viewport.
 
                     surface="plate" is not a background swap. The volume inks
@@ -489,7 +538,7 @@ export default async function TaskPage({
                   escrowReleased={settled}
                   held={held}
                 />
-              </div>
+              </div>}
 
               <div
                 style={{
@@ -516,7 +565,7 @@ export default async function TaskPage({
                   reader must be able to see which kind of ruling this is. */}
               {reviewerOfModel(verdict.model) && (
                 <p style={{ fontSize: 14, color: "var(--text-2)", marginBottom: 16 }}>
-                  <strong>Ruled by a human reviewer, not by the AI judge.</strong>{" "}
+                  <strong>{evidenceMode ? "Signed by an independent human reviewer." : "Ruled by a human reviewer, not by the AI judge."}</strong>{" "}
                   Reviewer{" "}
                   <span className="data">
                     {truncateAddress(reviewerOfModel(verdict.model) as string, 4, 4)}
@@ -596,7 +645,7 @@ export default async function TaskPage({
                     className="data"
                     style={{ fontSize: 22, fontWeight: 600, whiteSpace: "nowrap" }}
                   >
-                    {formatUsdc(task.bountyAmount)} USDC
+                    {formatUsdc(task.bountyAmount)} {bountyUnit}
                   </div>
                 </div>
               )}

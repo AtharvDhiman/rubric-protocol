@@ -18,6 +18,10 @@ the reasoning is public and its hash is on-chain.
 
 ---
 
+## Evidence tasks on Devnet
+
+Use the [evidence workflow](docs/winter-evidence.md) to seal CSV and SHA-256 file checks, collect clause findings, and settle through an independent wallet-signed review.
+
 ## Status
 
 | Part | State |

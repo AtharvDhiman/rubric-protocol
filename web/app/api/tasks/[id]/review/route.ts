@@ -28,6 +28,9 @@
 import { NextResponse } from "next/server";
 import { DEMO_MODE, DEMO_WRITE_MESSAGE } from "@/lib/demo";
 import { prisma, serializeBigInts } from "@/lib/db";
+import { isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
+import { evidenceNetworkFailure } from "@/lib/server/evidence-network";
+import { evidenceReceipt } from "@/lib/server/evidence-review";
 import { applyVerdictGuards } from "@/lib/verifier";
 import {
   REVIEW_CONFIDENCE,
@@ -125,6 +128,23 @@ export async function POST(
   if (!prepared.ok) return respond(prepared.failure);
   const { task, creator } = prepared.ready;
 
+  let evidence: ReturnType<typeof evidenceReceipt> | undefined;
+  if (isEvidenceRubric(task.clauses)) {
+    const failure = await evidenceNetworkFailure();
+    if (failure) return respond(failure);
+    if (validateEvidenceClauses(task.clauses).length) {
+      return json({ error: "The sealed evidence rule is invalid." }, 409);
+    }
+    evidence = evidenceReceipt(prepared.ready);
+    const conflict = evidence.findings.find((finding) => ruling.clauses[finding.index]?.passed !== finding.passed);
+    if (conflict) {
+      return json({
+        code: "EVIDENCE_CONFLICT",
+        error: `Clause ${conflict.index + 1} must match the deterministic evidence result.`,
+      }, 400);
+    }
+  }
+
   // --- 7. The outcome is derived, then goes through the AI's own guards. ---------
   const approved = decisionApproves(ruling);
   const { outcome, heldReason } = applyVerdictGuards(
@@ -150,12 +170,13 @@ export async function POST(
     clauseCount: task.clauses.length,
   });
 
+  const receipt = evidence ? { ...published, evidence } : published;
   const settled = await settleVerdict({
     task,
     creator,
     approved: outcome === "approved",
     confidence: REVIEW_CONFIDENCE,
-    published,
+    published: receipt,
     label: "review",
     // Leave the task as it was: marking it operational would let the retry script hand
     // a task a PERSON was asked to decide back to the AI.
@@ -169,7 +190,7 @@ export async function POST(
       approved: outcome === "approved",
       signature: settled.signature,
       state: settled.updated.state,
-      verdict: published,
+      verdict: receipt,
     })
   );
 }

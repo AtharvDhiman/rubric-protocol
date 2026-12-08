@@ -25,6 +25,7 @@ import { BN } from "@anchor-lang/core";
 import { MetaRow } from "@/components/MetaRow";
 import { Stamp } from "@/components/Stamp";
 import { TxFlow, useTxFlow } from "@/components/TxFlow";
+import { EXAMPLE_CSV_CLAUSE, isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
 import { WalletPreflight } from "@/components/WalletPreflight";
 import { SigningNotice } from "@/components/SigningNotice";
 import { useRubricProgram } from "@/lib/useRubricProgram";
@@ -102,9 +103,11 @@ export default function CreatePage() {
   }, []);
 
   const problems = useMemo(
-    () => validateRubric({ title, clauses }),
+    () => [...validateRubric({ title, clauses }), ...validateEvidenceClauses(clauses)],
     [title, clauses]
   );
+
+  const bountyUnit = isEvidenceRubric(clauses) ? "test tokens" : "USDC";
 
   const bountyBaseUnits = useMemo(() => {
     try {
@@ -321,6 +324,18 @@ export default function CreatePage() {
               />
             ))}
 
+            <details style={{ marginTop: 16 }}>
+              <summary>Check an evidence file</summary>
+              <p>Evidence tasks run on Devnet and require an independent reviewer to settle.</p>
+              <p>Use a CSV rule for required columns and a minimum row count, or a SHA-256 rule for an exact file.</p>
+              <code style={{ overflowWrap: "anywhere" }}>{"[evidence:v1] SHA256 file-name followed by its 64-character lowercase digest"}</code>
+              {clauses.filter((clause) => clause.trim()).length < MAX_CLAUSES && (
+                <p><button type="button" className="btn btn-text" onClick={() =>
+                  setClauses((previous) => [...previous.filter((clause) => clause.trim()), EXAMPLE_CSV_CLAUSE])
+                }>Add a CSV rule</button></p>
+              )}
+            </details>
+
             {clauses.length < MAX_CLAUSES && (
               <button
                 type="button"
@@ -390,7 +405,7 @@ export default function CreatePage() {
               aria-describedby="bounty-cap"
             />
             <span className="data" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              USDC
+              {bountyUnit}
             </span>
           </div>
           <p
@@ -413,7 +428,7 @@ export default function CreatePage() {
                   ? "LIMITS NOT SET UP - NEW TASKS CANNOT BE SEALED"
                   : limits.paused
                     ? "NEW TASKS PAUSED"
-                    : `CAP ${formatUsdc(limits.maxBounty)} USDC`}
+                    : `CAP ${formatUsdc(limits.maxBounty)} ${bountyUnit}`}
           </p>
           {/* Said in words, not only in the label, because a disabled button with
               no reason is the worst kind of dead end. */}
@@ -432,14 +447,14 @@ export default function CreatePage() {
               fontSize: 12,
             }}
           >
-            <Row label={`Protocol fee ${FEE_BPS / 100}%`} value={`${formatUsdc(fee)} USDC`} />
+            <Row label={`Protocol fee ${FEE_BPS / 100}%`} value={`${formatUsdc(fee)} ${bountyUnit}`} />
             <Row label="Network fee" value={NETWORK_FEE_LABEL} />
             <hr className="rule" style={{ margin: "12px 0" }} />
             <Row
               label="INTO ESCROW"
               value={`${
                 bountyBaseUnits === null ? "—" : formatUsdc(bountyBaseUnits)
-              } USDC`}
+              } ${bountyUnit}`}
               bold
             />
           </dl>
