@@ -91,7 +91,8 @@ export function signRuling(
   reviewer: { keypair: Keypair; address: string },
   taskId: string,
   decision: ReviewDecision,
-  issuedAt = new Date().toISOString()
+  issuedAt = new Date().toISOString(),
+  evidenceHash?: string,
 ) {
   const parsed = validateDecision(decision, CLAUSES.length);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -99,7 +100,7 @@ export function signRuling(
     reviewAuthMessage({
       taskId,
       reviewerAddress: reviewer.address,
-      decisionHash: decisionHash(parsed.value),
+      decisionHash: decisionHash(parsed.value, evidenceHash),
       issuedAt,
     })
   );

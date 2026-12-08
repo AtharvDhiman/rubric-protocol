@@ -8,6 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PublicKey } from "@solana/web3.js";
 
 const mocks = vi.hoisted(() => {
   // DEMO_MODE is "no DATABASE_URL", evaluated when lib/demo is first imported.
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => {
     findUnique: vi.fn(),
     update: vi.fn(),
     fetchTask: vi.fn(),
+    genesis: vi.fn(),
     sendVerdict: vi.fn(),
     health: vi.fn(),
   };
@@ -29,11 +31,13 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/server/program", () => ({
   fetchTask: mocks.fetchTask,
   sendVerdict: mocks.sendVerdict,
+  serverConnection: () => ({ getGenesisHash: mocks.genesis }),
 }));
 vi.mock("@/lib/server/verifier-health", () => ({ getVerifierHealth: mocks.health }));
 
 import { POST } from "@/app/api/tasks/[id]/review/route";
-import { hashVerdict } from "@/lib/hash";
+import { encodeArtifact, EXAMPLE_PDF_CLAUSE, serializeEvidence } from "@/lib/evidence";
+import { hashRubricHex, hashSubmissionHex, hashVerdict, hashVerdictHex, sha256Bytes, toHex } from "@/lib/hash";
 import { reviewerModel } from "@/lib/review";
 import { SAMPLE_CREATORS } from "@/lib/sample-data";
 import {
@@ -75,12 +79,14 @@ beforeEach(() => {
   mocks.findUnique.mockImplementation(async () => task);
   mocks.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...task, ...data }));
   mocks.fetchTask.mockResolvedValue(makeOnChain());
+  mocks.genesis.mockResolvedValue("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG");
   mocks.sendVerdict.mockResolvedValue("SIGNATURE");
   mocks.health.mockResolvedValue({ canSettle: true, ok: true, level: "ok", message: "fine" });
 });
 
 afterEach(() => {
   delete process.env.REVIEWER_ADDRESSES;
+  vi.unstubAllEnvs();
 });
 
 /** Nothing may have been settled, written or even read from the chain. */
@@ -385,5 +391,82 @@ describe("when settlement fails", () => {
 describe("keys", () => {
   it("the fixtures use distinct wallets", () => {
     expect(new Set([keys.creator, keys.worker, reviewer.address]).size).toBe(3);
+  });
+});
+
+describe("v2 evidence receipt and reviewer signature", () => {
+  function setEvidence(observed: boolean | null) {
+    vi.stubEnv("NEXT_PUBLIC_SOLANA_CLUSTER", "devnet");
+    const clauses = [EXAMPLE_PDF_CLAUSE, CLAUSES[1]];
+    const rubricHash = hashRubricHex({ title: task.title, clauses });
+    const submissionContent = serializeEvidence("Public notes", [encodeArtifact("report.pdf", new TextEncoder().encode("pdf fixture"))]);
+    const submissionHash = hashSubmissionHex(submissionContent);
+    const evidence = {
+      version: 2, rubricHash, submissionHash,
+      findings: [{
+        index: 0, kind: "pdf", method: "extracted", file: "report.pdf", passed: observed,
+        reason: "Fixture observation.", expected: "Acceptance summary", observed: "PDF fixture",
+        sha256: toHex(sha256Bytes("pdf fixture")), bytes: 11,
+      }],
+    };
+    task = makeTask({ clauses, rubricHash, submissionContent, submissionHash, verdictJson: { evidence } });
+    mocks.fetchTask.mockResolvedValue(makeOnChain({
+      rubricHashHex: rubricHash, submissionHashHex: submissionHash,
+      worker: new PublicKey(keys.worker), mint: new PublicKey(keys.mint),
+    }));
+    return evidence;
+  }
+
+  const postSigned = (hash: string, sentHash = hash) => {
+    const decision = passing();
+    const proof = signRuling(reviewer, "task1", decision, undefined, hash);
+    return POST(postRequest({ reviewerAddress: reviewer.address, decision, proof, evidenceHash: sentHash }), ctx());
+  };
+
+  it("anchors the same evidence and signed human decision in the final receipt", async () => {
+    const evidence = setEvidence(true);
+    const evidenceHash = hashVerdictHex(evidence);
+    const response = await postSigned(evidenceHash);
+    expect(response.status).toBe(200);
+    const { verdict } = await response.json();
+    expect(verdict).toMatchObject({ evidence, reviewProof: { evidenceHash, signature: expect.any(String) } });
+    expect(toHex(mocks.sendVerdict.mock.calls[0][0].reasoningHash)).toBe(hashVerdictHex(verdict));
+  });
+
+  it("accepts a reviewer-supplied ruling for an unreadable PDF", async () => {
+    const response = await postSigned(hashVerdictHex(setEvidence(null)));
+    expect(response.status).toBe(200);
+    const { verdict } = await response.json();
+    expect(verdict.evidence.findings[0].passed).toBeNull();
+    expect(verdict.clauses[0]).toEqual(passing().clauses[0]);
+  });
+
+  it("refuses to override a deterministic failure", async () => {
+    const response = await postSigned(hashVerdictHex(setEvidence(false)));
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe("EVIDENCE_CONFLICT");
+    untouched();
+  });
+
+  it("rejects a changed digest in a signed request before reading the chain", async () => {
+    const response = await postSigned(hashVerdictHex(setEvidence(true)), "a".repeat(64));
+    expect(response.status).toBe(401);
+    expect(mocks.fetchTask).not.toHaveBeenCalled();
+    untouched();
+  });
+
+  it("rejects a valid signature over a stale receipt", async () => {
+    setEvidence(true);
+    const response = await postSigned("a".repeat(64));
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("EVIDENCE_RECEIPT_MISMATCH");
+    untouched();
+  });
+
+  it("requires the v2 proof for an otherwise valid v1-style signature", async () => {
+    setEvidence(true);
+    const response = await POST(request(reviewer, passing()), ctx());
+    expect(response.status).toBe(409);
+    untouched();
   });
 });

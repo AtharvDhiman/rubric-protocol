@@ -15,7 +15,9 @@ import { ClauseList } from "@/components/ClauseList";
 import { MetaRow } from "@/components/MetaRow";
 import { Stamp } from "@/components/Stamp";
 import { CopyButton } from "@/components/CopyButton";
-import { isEvidenceRubric, parseEvidence, type ClauseEvidence } from "@/lib/evidence";
+import { isEvidenceRubric, parseEvidence, usesExtendedEvidence, type EvidenceFinding } from "@/lib/evidence";
+import { hashVerdictHex } from "@/lib/hash";
+import type { EvidenceReceiptV2 } from "@/lib/server/evidence-review";
 import { EvidenceFiles } from "./EvidenceFiles";
 import { CheckEvidenceButton } from "./CheckEvidenceButton";
 import { SubmitWorkPanel } from "./SubmitWorkPanel";
@@ -147,13 +149,17 @@ export default async function TaskPage({
     summary: string;
     /** The AI's model id, or `human:<address>` for a ruling by a reviewer. */
     model?: string;
-    evidence?: {
+    evidence?: EvidenceReceiptV2 | {
+      version?: 1;
       submissionHash: string;
-      findings: ClauseEvidence[];
+      findings: EvidenceFinding[];
       advisory?: { model: string; clauses: Array<{ index: number; passed: boolean; reason: string }> };
     };
     clauses: Array<{ index: number; passed: boolean; reason: string }>;
   };
+  const receipt = verdict?.evidence;
+  const receiptHash = receipt?.version === 2 ? hashVerdictHex(receipt) : undefined;
+  const advisory = receipt?.version !== 2 ? receipt?.advisory : undefined;
 
   const pda = taskPdaSafe(task.creatorAddress, task.onchainTaskId);
   const settled = task.state === "SETTLED";
@@ -387,14 +393,37 @@ export default async function TaskPage({
             awaitingVerdict={awaitingVerdict}
           />
 
-          {verdict?.evidence && (
+          {receipt && (
             <section aria-label="Clause evidence" style={{ marginTop: 28 }}>
               <h2 className="label">CLAUSE EVIDENCE</h2>
+              {receipt.version === 2 && (
+                <dl style={{ overflowWrap: "anywhere" }}>
+                  <dt>Sealed rubric SHA-256</dt><dd><code>{receipt.rubricHash}</code></dd>
+                  <dt>Sealed submission SHA-256</dt><dd><code>{receipt.submissionHash}</code></dd>
+                  <dt>Evidence receipt SHA-256</dt><dd><code>{receiptHash}</code></dd>
+                </dl>
+              )}
               <ul>
-                {verdict.evidence.findings.map((finding) => (
-                  <li key={finding.index} style={{ marginBlock: 12 }}>
-                    <strong>Clause {finding.index + 1} · {finding.passed ? "Pass" : "Fail"}</strong>
+                {receipt.findings.map((finding) => (
+                  <li key={finding.index} style={{ marginBlock: 12, overflowWrap: "anywhere" }}>
+                    <strong>Clause {finding.index + 1} · {finding.passed === null ? "Manual review" : finding.passed ? "Pass" : "Fail"}</strong>
                     <div>{finding.file} · {finding.reason}</div>
+                    {"method" in finding && (
+                      <>
+                        <dl>
+                          <dt>Expected</dt><dd>{finding.expected}</dd>
+                          <dt>Observed ({finding.method})</dt><dd>{finding.observed}</dd>
+                          {finding.page != null && <><dt>Page {finding.page} excerpt</dt><dd><q>{finding.excerpt}</q></dd></>}
+                        </dl>
+                        {finding.source && (
+                          <p>
+                            <a href={finding.source.url} target="_blank" rel="noreferrer">{finding.source.path} at pinned commit</a>{" "}
+                            <code>{finding.source.commit}</code>
+                            {finding.source.retrievedAt && <> · Retrieved <time dateTime={finding.source.retrievedAt}>{finding.source.retrievedAt}</time></>}
+                          </p>
+                        )}
+                      </>
+                    )}
                     {finding.sha256 && (
                       <div style={{ overflowWrap: "anywhere" }}>
                         {finding.bytes} bytes · SHA-256 <code>{finding.sha256}</code>
@@ -403,11 +432,11 @@ export default async function TaskPage({
                   </li>
                 ))}
               </ul>
-              {verdict.evidence.advisory && (
+              {advisory && (
                 <details>
-                  <summary>AI suggestions from public notes ({verdict.evidence.advisory.model})</summary>
+                  <summary>AI suggestions from public notes ({advisory.model})</summary>
                   <ul>
-                    {verdict.evidence.advisory.clauses.map((clause) => (
+                    {advisory.clauses.map((clause) => (
                       <li key={clause.index}>
                         Clause {clause.index + 1} · {clause.passed ? "Suggested pass" : "Suggested fail"} · {clause.reason}
                       </li>
@@ -473,7 +502,9 @@ export default async function TaskPage({
               {/* Renders nothing unless the connected wallet is a reviewer. The
                   public copy above promises no reviewer, because whether one will
                   look is not something this page can know. */}
-              <ReviewPanel taskId={task.id} clauses={task.clauses} findings={verdict?.evidence?.findings} />
+              {(!usesExtendedEvidence(task.clauses) || receiptHash) && (
+                <ReviewPanel taskId={task.id} clauses={task.clauses} findings={receipt?.findings} evidenceHash={receiptHash} />
+              )}
             </div>
           )}
 

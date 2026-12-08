@@ -33,13 +33,13 @@ import {
   validateDecision,
 } from "@/lib/review";
 
-import type { ClauseEvidence } from "@/lib/evidence";
+import type { EvidenceFinding } from "@/lib/evidence";
 
 type Choice = "" | "pass" | "fail";
 type Phase = "idle" | "signing" | "submitting" | "done" | "error";
 
-export function ReviewPanel({ taskId, clauses, findings = [] }: {
-  taskId: string; clauses: string[]; findings?: ClauseEvidence[];
+export function ReviewPanel({ taskId, clauses, findings = [], evidenceHash }: {
+  taskId: string; clauses: string[]; findings?: EvidenceFinding[]; evidenceHash?: string;
 }) {
   const router = useRouter();
   const { publicKey, signMessage } = useWallet();
@@ -75,7 +75,7 @@ export function ReviewPanel({ taskId, clauses, findings = [] }: {
 
   const busy = phase === "signing" || phase === "submitting";
 
-  const findingAt = (index: number) => findings.find((finding) => finding.index === index);
+  const findingAt = (index: number) => findings.find((finding) => finding.index === index && finding.passed !== null);
   const raw = {
     clauses: clauses.map((_, i) => ({
       index: i,
@@ -112,7 +112,7 @@ export function ReviewPanel({ taskId, clauses, findings = [] }: {
     try {
       signature = await signMessage(
         new TextEncoder().encode(
-          reviewAuthMessage({ taskId, reviewerAddress, decisionHash: decisionHash(parsed.value), issuedAt })
+          reviewAuthMessage({ taskId, reviewerAddress, decisionHash: decisionHash(parsed.value, evidenceHash), issuedAt })
         )
       );
     } catch {
@@ -129,6 +129,7 @@ export function ReviewPanel({ taskId, clauses, findings = [] }: {
         body: JSON.stringify({
           reviewerAddress,
           decision: parsed.value,
+          evidenceHash,
           proof: { signature: bs58.encode(signature), issuedAt },
         }),
       });
@@ -211,7 +212,7 @@ export function ReviewPanel({ taskId, clauses, findings = [] }: {
                   onChange={(event) =>
                     setReasons((prev) => prev.map((r, j) => (j === i ? event.target.value : r)))
                   }
-                  placeholder="Cite what in the submission drove this ruling."
+                  placeholder="Cite the page, file, or other evidence you checked."
                   style={{ marginTop: 8, overflow: "auto" }}
                 />
               </>

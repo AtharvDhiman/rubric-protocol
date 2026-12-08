@@ -5,6 +5,8 @@ export const MAX_ARTIFACT_BYTES = 12_000;
 export const MAX_ARTIFACTS = 4;
 export const MAX_EVIDENCE_NOTES = 2_000;
 export const EXAMPLE_CSV_CLAUSE = "[evidence:v1] CSV results.csv rows>=2 columns=id,status";
+export const EXAMPLE_PDF_CLAUSE = '[evidence:v2] PDF report.pdf contains "Acceptance summary"';
+export const EXAMPLE_GITHUB_CLAUSE = "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE";
 
 const marker = "[evidence:";
 const fileName = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
@@ -15,10 +17,38 @@ const csvPattern = new RegExp(
 const digestPattern = new RegExp(
   "^\\[evidence:v1\\] SHA256 (" + fileName + ") ([a-f0-9]{64})$"
 );
+const pdfPattern = new RegExp('^\\[evidence:v2\\] PDF (' + fileName + ') contains "([^"\\\\]{1,120})"$');
+const githubPattern = new RegExp(
+  "^\\[evidence:v2\\] GITHUB (" + fileName + ") ([A-Za-z0-9][A-Za-z0-9-]{0,38})/" +
+  "([A-Za-z0-9_.-]{1,100}) ([a-f0-9]{40}) ([A-Za-z0-9._/-]{1,180})$"
+);
 
 type Check =
   | { kind: "csv"; file: string; minRows: number; columns: string[] }
   | { kind: "sha256"; file: string; digest: string };
+
+export type ExtendedEvidenceCheck =
+  | { kind: "pdf"; file: string; text: string }
+  | { kind: "github"; file: string; owner: string; repository: string; commit: string; path: string };
+
+export function parseExtendedCheck(clause: string): ExtendedEvidenceCheck | null {
+  const normalized = normalizeText(clause);
+  const pdf = pdfPattern.exec(normalized);
+  if (pdf && normalizeText(pdf[2]) && !Array.from(pdf[2]).some((char) => char.charCodeAt(0) < 32 || char === "\x7f")) {
+    return { kind: "pdf", file: pdf[1], text: normalizeText(pdf[2]) };
+  }
+  const github = githubPattern.exec(normalized);
+  if (github && ![".", ".."].includes(github[3]) &&
+      github[5].split("/").every((segment) => segment && segment !== "." && segment !== "..")) {
+    const [, file, owner, repository, commit, path] = github;
+    return { kind: "github", file, owner, repository, commit, path };
+  }
+  return null;
+}
+
+export function usesExtendedEvidence(clauses: string[]): boolean {
+  return clauses.some((clause) => normalizeText(clause).toLowerCase().startsWith("[evidence:v2]"));
+}
 
 export function isEvidenceRubric(clauses: string[]): boolean {
   return clauses.some((clause) => normalizeText(clause).toLowerCase().startsWith(marker));
@@ -39,7 +69,7 @@ function parseCheck(clause: string): Check | null {
 export function validateEvidenceClauses(clauses: string[]): string[] {
   return clauses.filter((clause) => normalizeText(clause))
     .flatMap((clause, index) =>
-      isEvidenceRubric([clause]) && !parseCheck(clause)
+      isEvidenceRubric([clause]) && !parseCheck(clause) && !parseExtendedCheck(clause)
         ? ["Clause " + (index + 1) + " has an invalid evidence rule."]
         : []
     );
@@ -148,10 +178,36 @@ export type ClauseEvidence = {
   missingColumns?: string[];
 };
 
+export type ExtendedClauseEvidence = {
+  index: number;
+  file: string | null;
+  kind: ClauseEvidence["kind"] | ExtendedEvidenceCheck["kind"];
+  passed: boolean | null;
+  method: "measured" | "extracted";
+  reason: string;
+  expected: string;
+  observed: string;
+  sha256?: string;
+  bytes?: number;
+  page?: number;
+  excerpt?: string;
+  source?: { url: string; commit: string; path: string; retrievedAt?: string; sha256?: string };
+};
+
+export type EvidenceFinding = ClauseEvidence | ExtendedClauseEvidence;
+
+export function describeLegacyEvidence(clause: string, finding: ClauseEvidence): ExtendedClauseEvidence {
+  const check = parseCheck(clause);
+  const expected = check?.kind === "csv" ? `At least ${check.minRows} data rows and headers ${check.columns.join(", ")}`
+    : check?.kind === "sha256" ? check.digest : clause;
+  const observed = check?.kind === "sha256" && finding.sha256 ? finding.sha256 : finding.reason;
+  return { ...finding, method: "measured", expected, observed };
+}
+
 export function inspectEvidence(clauses: string[], submission: string): ClauseEvidence[] {
   const parsed = parseEvidence(submission);
   return clauses.map(normalizeText).filter(Boolean).flatMap<ClauseEvidence>((clause, index) => {
-    if (!isEvidenceRubric([clause])) return [];
+    if (!isEvidenceRubric([clause]) || parseExtendedCheck(clause)) return [];
     const check = parseCheck(clause);
     if (!check) return [{ index, file: null, kind: "invalid", passed: false, reason: "Invalid sealed evidence rule." }];
     const { kind, file } = check;

@@ -114,7 +114,10 @@ export function decisionApproves(decision: ReviewDecision): boolean {
  * A hash of exactly this ruling, which the reviewer's signature binds. Without it a
  * signature captured for one ruling could be replayed to authorise a different one.
  */
-export function decisionHash(decision: ReviewDecision): string {
+export function decisionHash(decision: ReviewDecision, evidenceHash?: string): string {
+  if (evidenceHash !== undefined) {
+    return toHex(sha256Bytes(stableStringify({ v: 2, review: decision, evidenceHash })));
+  }
   return toHex(sha256Bytes(`{"v":1,"review":${stableStringify(decision)}}`));
 }
 

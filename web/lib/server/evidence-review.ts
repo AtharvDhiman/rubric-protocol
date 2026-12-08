@@ -1,10 +1,13 @@
 import "server-only";
 
 import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { prisma } from "@/lib/db";
-import { inspectEvidence, parseEvidence } from "@/lib/evidence";
-import { normalizeText } from "@/lib/hash";
+import { decodeArtifact, inspectEvidence, parseEvidence, parseExtendedCheck, usesExtendedEvidence } from "@/lib/evidence";
+import { normalizeText, toHex } from "@/lib/hash";
 import { runVerdict } from "@/lib/verifier";
+import { inspectExtendedEvidence } from "./evidence-sources";
 import type { Ready } from "./judging";
 
 export function evidenceReceipt({ task, onChain }: Ready) {
@@ -15,10 +18,108 @@ export function evidenceReceipt({ task, onChain }: Ready) {
   };
 }
 
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const receiptV2 = z.object({
+  version: z.literal(2),
+  rubricHash: digest,
+  submissionHash: digest,
+  findings: z.array(z.object({
+    index: z.number().int().nonnegative(),
+    file: z.string().nullable(),
+    kind: z.enum(["csv", "sha256", "invalid", "pdf", "github"]),
+    passed: z.boolean().nullable(),
+    method: z.enum(["measured", "extracted"]),
+    reason: z.string(),
+    expected: z.string(),
+    observed: z.string(),
+    sha256: digest.optional(),
+    bytes: z.number().int().optional(),
+    rows: z.number().int().optional(),
+    missingColumns: z.array(z.string()).optional(),
+    page: z.number().int().optional(),
+    excerpt: z.string().optional(),
+    source: z.object({
+      url: z.string(), commit: z.string(), path: z.string(), retrievedAt: z.string().optional(), sha256: digest.optional(),
+    }).strict().optional(),
+  }).strict()),
+}).strict();
+
+export type EvidenceReceiptV2 = z.infer<typeof receiptV2>;
+
+export function boundEvidenceReceipt({ task, onChain }: Ready): EvidenceReceiptV2 | null {
+  const report = task.verdictJson as { evidence?: unknown } | null;
+  const parsed = receiptV2.safeParse(report?.evidence);
+  if (!parsed.success || parsed.data.rubricHash !== onChain.rubricHashHex ||
+      parsed.data.submissionHash !== onChain.submissionHashHex) return null;
+  const clauses = task.clauses.map(normalizeText).filter(Boolean);
+  const typedIndexes = clauses.flatMap((clause, index) =>
+    clause.toLowerCase().startsWith("[evidence:") ? [index] : []);
+  if (typedIndexes.length !== parsed.data.findings.length ||
+      !typedIndexes.every((index, position) => parsed.data.findings[position].index === index)) return null;
+  // Legacy deterministic clauses are cheap to recheck, even on a mixed rubric.
+  for (const observed of inspectEvidence(task.clauses, task.submissionContent as string)) {
+    const finding = parsed.data.findings.find(({ index }) => index === observed.index);
+    if (finding?.passed !== observed.passed || finding.sha256 !== observed.sha256) return null;
+  }
+  const packet = parseEvidence(task.submissionContent as string);
+  for (const finding of parsed.data.findings) {
+    const check = parseExtendedCheck(clauses[finding.index]);
+    if (!check) continue;
+    if (check.kind !== finding.kind || check.file !== finding.file) return null;
+    const artifact = packet.ok ? packet.packet.artifacts.find(({ name }) => name === check.file) : undefined;
+    const bytes = artifact && decodeArtifact(artifact);
+    const sha = bytes && toHex(sha256(bytes));
+    if (finding.sha256 !== sha || finding.bytes !== bytes?.length) return null;
+    if (!artifact && finding.passed !== false) return null;
+    if (check.kind === "pdf" && finding.expected !== check.text) return null;
+    if (check.kind === "github") {
+      const { source } = finding;
+      if (source?.commit !== check.commit || source.path !== check.path) return null;
+      if (source.sha256 && ((sha === source.sha256) !== finding.passed || finding.expected !== source.sha256)) return null;
+      if (!source.sha256 && artifact && finding.passed !== null) return null;
+    }
+  }
+  return parsed.data;
+}
+
+const heldReason = "Evidence tasks require a signed reviewer decision before the escrow can settle.";
+const activeChecks = new Map<string, ReturnType<typeof holdExtendedEvidence>>();
+
+async function holdExtendedEvidence(ready: Ready) {
+  const { task } = ready;
+  // Freeze the observations so later provider behavior cannot change a signed receipt.
+  const saved = boundEvidenceReceipt(ready);
+  if (task.state === "HELD" && saved) return { outcome: "needs_manual_review", evidence: saved, heldReason };
+  const submissionHash = ready.onChain.submissionHashHex;
+  if (!submissionHash) throw new Error("A checked evidence task must have a sealed submission hash.");
+  const evidence: EvidenceReceiptV2 = {
+    version: 2,
+    rubricHash: ready.onChain.rubricHashHex,
+    submissionHash,
+    findings: await inspectExtendedEvidence(task.clauses, task.submissionContent as string),
+  };
+  const report = { outcome: "needs_manual_review", evidence };
+  const claim = await prisma.task.updateMany({
+    where: { id: task.id, state: { in: ["OPEN", "SUBMITTED"] } },
+    data: { state: "HELD", heldReason, verdictJson: report as Prisma.InputJsonValue },
+  });
+  if (claim.count) return { ...report, heldReason };
+  // If a separate process completed first, expose only the receipt it saved.
+  const current = await prisma.task.findUnique({ where: { id: task.id } });
+  const published = current?.state === "HELD" ? boundEvidenceReceipt({ ...ready, task: current }) : null;
+  return { outcome: "needs_manual_review", evidence: published, heldReason };
+}
+
 export async function holdEvidenceTask(ready: Ready) {
   const { task } = ready;
+  if (usesExtendedEvidence(task.clauses)) {
+    const active = activeChecks.get(task.id);
+    if (active) return active;
+    const pending = holdExtendedEvidence(ready).finally(() => activeChecks.delete(task.id));
+    activeChecks.set(task.id, pending);
+    return pending;
+  }
   const evidence = evidenceReceipt(ready);
-  const heldReason = "Evidence tasks require a signed reviewer decision before the escrow can settle.";
   const report = { outcome: "needs_manual_review", evidence };
   const claim = await prisma.task.updateMany({
     where: { id: task.id, state: { in: ["OPEN", "SUBMITTED"] } },

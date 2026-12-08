@@ -25,9 +25,10 @@ import { BN } from "@anchor-lang/core";
 import { MetaRow } from "@/components/MetaRow";
 import { Stamp } from "@/components/Stamp";
 import { TxFlow, useTxFlow } from "@/components/TxFlow";
-import { EXAMPLE_CSV_CLAUSE, isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
+import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
 import { WalletPreflight } from "@/components/WalletPreflight";
 import { SigningNotice } from "@/components/SigningNotice";
+import { RubricDraft } from "./RubricDraft";
 import { useRubricProgram } from "@/lib/useRubricProgram";
 import { methodsOf } from "@/lib/anchor-methods";
 import {
@@ -305,6 +306,9 @@ export default function CreatePage() {
             style={{ marginTop: 8 }}
           />
 
+          <RubricDraft hasEdits={Boolean(title.trim() || clauses.some((clause) => clause.trim()))}
+            onApply={(draft) => { setTitle(draft.title); setClauses(draft.clauses); }} />
+
           <div style={{ marginTop: 40 }}>
             <label className="label" style={{ display: "block" }}>
               CLAUSES
@@ -327,12 +331,16 @@ export default function CreatePage() {
             <details style={{ marginTop: 16 }}>
               <summary>Check an evidence file</summary>
               <p>Evidence tasks run on Devnet and require an independent reviewer to settle.</p>
-              <p>Use a CSV rule for required columns and a minimum row count, or a SHA-256 rule for an exact file.</p>
+              <p>Check CSV rows and headers, a phrase in a PDF, or a file against a pinned public GitHub commit.</p>
               <code style={{ overflowWrap: "anywhere" }}>{"[evidence:v1] SHA256 file-name followed by its 64-character lowercase digest"}</code>
               {clauses.filter((clause) => clause.trim()).length < MAX_CLAUSES && (
-                <p><button type="button" className="btn btn-text" onClick={() =>
-                  setClauses((previous) => [...previous.filter((clause) => clause.trim()), EXAMPLE_CSV_CLAUSE])
-                }>Add a CSV rule</button></p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {[["CSV", EXAMPLE_CSV_CLAUSE], ["PDF", EXAMPLE_PDF_CLAUSE], ["GitHub", EXAMPLE_GITHUB_CLAUSE]].map(([label, example]) => (
+                    <button key={label} type="button" className="btn btn-text" onClick={() =>
+                      setClauses((previous) => [...previous.filter((clause) => clause.trim()), example].slice(0, MAX_CLAUSES))
+                    }>Add {label} rule</button>
+                  ))}
+                </div>
               )}
             </details>
 

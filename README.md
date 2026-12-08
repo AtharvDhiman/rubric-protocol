@@ -24,6 +24,8 @@ Use the [evidence workflow](docs/winter-evidence.md) to seal CSV and SHA-256 fil
 
 ## Status
 
+The Winter branch adds a [versioned evidence and signed-review workflow](docs/winter-rubric-v2.md) for Devnet.
+
 | Part | State |
 | --- | --- |
 | Anchor program (5 core instructions + admin controls: verifier rotation, fee destination, bounty cap, pause) | **Compiles clean** on Anchor 1.1.2 — no warnings |

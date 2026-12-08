@@ -10,10 +10,11 @@ import { getAccount, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import bs58 from "bs58";
 import { createRequire } from "node:module";
-import { EXAMPLE_CSV_CLAUSE, encodeArtifact, serializeEvidence } from "../lib/evidence.ts";
+import { EXAMPLE_CSV_CLAUSE, EXAMPLE_GITHUB_CLAUSE, EXAMPLE_PDF_CLAUSE, encodeArtifact, serializeEvidence } from "../lib/evidence.ts";
 import { fromHex, hashRubricHex, hashSubmissionHex, hashVerdictHex, sha256Bytes, toHex } from "../lib/hash.ts";
 import { decisionHash, reviewAuthMessage } from "../lib/review.ts";
 import { workerAuthMessage } from "../lib/worker-auth.ts";
+import { textPdf } from "../test/fixtures/text-pdf.mjs";
 
 const require = createRequire(import.meta.url);
 const BN = require("bn.js");
@@ -114,12 +115,22 @@ console.log(JSON.stringify({
 if (process.argv.includes("--probe")) process.exit(0);
 assert(posterTokens >= unit * 2n, "Two test bounties require two test tokens");
 
-const title = "Winter evidence rehearsal";
+const version2 = process.argv.includes("--v2");
+const title = version2 ? "Winter v2 evidence rehearsal" : "Winter evidence rehearsal";
+let license;
+if (version2) {
+  const remote = await fetch("https://raw.githubusercontent.com/AtharvDhiman/rubric-protocol/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE", {
+    redirect: "error", signal: AbortSignal.timeout(8_000),
+  });
+  assert.equal(remote.status, 200, "The public rehearsal fixture must be retrievable");
+  license = new Uint8Array(await remote.arrayBuffer());
+}
 const goodCsv = "id,status\n1,done\n2,done\n";
 const expectedDigest = toHex(sha256Bytes(goodCsv));
 const clauses = [
   EXAMPLE_CSV_CLAUSE,
   "[evidence:v1] SHA256 results.csv " + expectedDigest,
+  ...(version2 ? [EXAMPLE_PDF_CLAUSE, EXAMPLE_GITHUB_CLAUSE] : []),
   "The public notes name one reproducible lesson from the verification.",
 ];
 const notes = "Run the same check on both CSVs to see that a missing column cannot be excused by public notes.";
@@ -151,7 +162,12 @@ for (const shouldPass of [true, false]) {
   assert.equal(await balance(task), unit);
 
   const csv = shouldPass ? goodCsv : "id,result\n1,done\n";
-  const content = serializeEvidence(notes, [encodeArtifact("results.csv", new TextEncoder().encode(csv))]);
+  const artifacts = [encodeArtifact("results.csv", new TextEncoder().encode(csv))];
+  if (license) {
+    artifacts.push(encodeArtifact("report.pdf", textPdf(["Rehearsal cover", shouldPass ? "Acceptance summary: fixture delivered." : "A different report."])));
+    artifacts.push(encodeArtifact("LICENSE", shouldPass ? license : Uint8Array.from([...license, 10])));
+  }
+  const content = serializeEvidence(notes, artifacts);
   const submissionHash = hashSubmissionHex(content);
   const issuedAt = new Date().toISOString();
   const auth = proof(worker, workerAuthMessage({ taskId: draft.id, workerAddress, submissionHash, issuedAt }), issuedAt);
@@ -166,35 +182,52 @@ for (const shouldPass of [true, false]) {
 
   const verified = await post("/api/tasks/" + draft.id + "/verify");
   assert.equal(verified.outcome, "needs_manual_review");
+  assert.equal(verified.evidence.version, version2 ? 2 : 1);
   assert.equal(verified.evidence.submissionHash, submissionHash);
   assert.equal(verified.evidence.findings[0].passed, shouldPass);
   assert.equal(verified.evidence.findings[0].rows, shouldPass ? 2 : 1);
   assert.deepEqual(verified.evidence.findings[0].missingColumns, shouldPass ? [] : ["status"]);
   assert.equal(verified.evidence.findings[1].kind, "sha256");
   assert.equal(verified.evidence.findings[1].passed, shouldPass);
+  const evidenceHash = version2 ? hashVerdictHex(verified.evidence) : undefined;
+  if (version2) {
+    assert.equal(verified.evidence.rubricHash, draft.rubricHash);
+    const [, , pdf, github] = verified.evidence.findings;
+    assert.equal(pdf.kind, "pdf");
+    assert.equal(pdf.passed, shouldPass);
+    if (shouldPass) {
+      assert.equal(pdf.page, 2);
+      assert.match(pdf.excerpt, /Acceptance summary/);
+    }
+    assert.equal(github.kind, "github");
+    assert.equal(github.passed, shouldPass);
+    assert.equal(github.source.path, "LICENSE");
+    assert.equal(github.source.commit, "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea");
+    assert.equal(hashVerdictHex((await post(`/api/tasks/${draft.id}/verify`)).evidence), evidenceHash);
+  }
   assert.equal(await balance(task), unit);
   assert.equal((await confirm(submitted, "submit")).state, "HELD");
   console.log("HELD", JSON.stringify(verified.evidence));
 
-  const decide = (passed, expected) => {
+  const decide = (passed, expected, signedReceipt = evidenceHash) => {
     const issuedAt = new Date().toISOString();
     const decision = {
-      clauses: [
-        { index: 0, passed, reason: verified.evidence.findings[0].reason },
-        { index: 1, passed: shouldPass, reason: verified.evidence.findings[1].reason },
-        { index: 2, passed: true, reason: "The notes describe how to reproduce the CSV comparison." },
-      ],
+      clauses: [...verified.evidence.findings.map((finding) => ({
+        index: finding.index, passed: finding.index === 0 ? passed : finding.passed, reason: finding.reason,
+      })), { index: clauses.length - 1, passed: true, reason: "The notes describe how to reproduce the CSV comparison." }],
       summary: "Reviewed the sealed evidence and its public notes.",
     };
-    const message = reviewAuthMessage({ taskId: draft.id, reviewerAddress, decisionHash: decisionHash(decision), issuedAt });
+    const message = reviewAuthMessage({ taskId: draft.id, reviewerAddress, decisionHash: decisionHash(decision, signedReceipt), issuedAt });
     return post("/api/tasks/" + draft.id + "/review", {
-      reviewerAddress, decision, proof: proof(reviewer, message, issuedAt),
+      reviewerAddress, decision, evidenceHash: signedReceipt, proof: proof(reviewer, message, issuedAt),
     }, expected);
   };
+  if (version2) assert.equal((await decide(shouldPass, 409, "f".repeat(64))).code, "EVIDENCE_RECEIPT_MISMATCH");
   assert.equal((await decide(!shouldPass, 400)).code, "EVIDENCE_CONFLICT");
   assert.equal(await balance(task), unit);
   const ruling = await decide(shouldPass, 200);
   assert.equal(ruling.state, shouldPass ? "SETTLED" : "REFUNDED");
+  if (version2) assert.equal(ruling.verdict.reviewProof.evidenceHash, evidenceHash);
   console.log("RULED", ruling.state, ruling.signature);
   const account = await posterProgram.account.task.fetch(task);
   assert.equal(toHex(Uint8Array.from(account.verdict.reasoningHash)), hashVerdictHex(ruling.verdict));
@@ -205,9 +238,9 @@ for (const shouldPass of [true, false]) {
   const replay = await decide(shouldPass, 409);
   assert(replay.error);
   console.log("PROVED", JSON.stringify({
-    case: shouldPass ? "payout" : "refund",
+    case: shouldPass ? "payout" : "refund", evidenceVersion: verified.evidence.version,
     task: task.toBase58(), record: draft.id, seal, submitted, settlement: ruling.signature,
-    reasoningHash: hashVerdictHex(ruling.verdict), testUnitsToWorker: shouldPass ? (unit - fee).toString() : "0",
+    reasoningHash: hashVerdictHex(ruling.verdict), evidenceHash, testUnitsToWorker: shouldPass ? (unit - fee).toString() : "0",
     testUnitsToPoster: shouldPass ? "0" : unit.toString(),
     feeTestUnits: shouldPass ? fee.toString() : "0",
   }));

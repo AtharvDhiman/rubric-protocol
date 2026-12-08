@@ -28,9 +28,10 @@
 import { NextResponse } from "next/server";
 import { DEMO_MODE, DEMO_WRITE_MESSAGE } from "@/lib/demo";
 import { prisma, serializeBigInts } from "@/lib/db";
-import { isEvidenceRubric, validateEvidenceClauses } from "@/lib/evidence";
+import { isEvidenceRubric, usesExtendedEvidence, validateEvidenceClauses } from "@/lib/evidence";
+import { hashVerdictHex } from "@/lib/hash";
 import { evidenceNetworkFailure } from "@/lib/server/evidence-network";
-import { evidenceReceipt } from "@/lib/server/evidence-review";
+import { boundEvidenceReceipt, evidenceReceipt, type EvidenceReceiptV2 } from "@/lib/server/evidence-review";
 import { applyVerdictGuards } from "@/lib/verifier";
 import {
   REVIEW_CONFIDENCE,
@@ -40,6 +41,7 @@ import {
   isReviewer,
   parseReviewers,
   validateDecision,
+  type ReviewProof,
 } from "@/lib/review";
 import { verifyReviewProof } from "@/lib/server/review-auth";
 import {
@@ -83,7 +85,7 @@ export async function POST(
   } catch {
     return json({ error: "The request body is not valid JSON." }, 400);
   }
-  const { reviewerAddress, decision, proof } =
+  const { reviewerAddress, decision, proof, evidenceHash } =
     typeof body === "object" && body !== null
       ? (body as Record<string, unknown>)
       : ({} as Record<string, unknown>);
@@ -103,13 +105,18 @@ export async function POST(
   const parsed = validateDecision(decision, known.clauses.length);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
   const ruling = parsed.value;
+  if (evidenceHash !== undefined && (typeof evidenceHash !== "string" || !/^[a-f0-9]{64}$/.test(evidenceHash))) {
+    return json({ error: "The evidence receipt hash is invalid." }, 400);
+  }
 
   // --- 4. Does the signature bind THIS task, THIS reviewer and THIS ruling? ------
+  const signedHash = decisionHash(ruling, evidenceHash);
+  const walletProof = proof as ReviewProof | undefined;
   const auth = verifyReviewProof({
     taskId: id,
     reviewerAddress,
-    decisionHash: decisionHash(ruling),
-    proof: proof as never,
+    decisionHash: signedHash,
+    proof: walletProof,
   });
   if (!auth.ok) return json({ error: auth.reason }, auth.status);
 
@@ -128,15 +135,23 @@ export async function POST(
   if (!prepared.ok) return respond(prepared.failure);
   const { task, creator } = prepared.ready;
 
-  let evidence: ReturnType<typeof evidenceReceipt> | undefined;
+  let evidence: ReturnType<typeof evidenceReceipt> | EvidenceReceiptV2 | undefined;
   if (isEvidenceRubric(task.clauses)) {
     const failure = await evidenceNetworkFailure();
     if (failure) return respond(failure);
     if (validateEvidenceClauses(task.clauses).length) {
       return json({ error: "The sealed evidence rule is invalid." }, 409);
     }
-    evidence = evidenceReceipt(prepared.ready);
-    const conflict = evidence.findings.find((finding) => ruling.clauses[finding.index]?.passed !== finding.passed);
+    if (usesExtendedEvidence(task.clauses)) {
+      const saved = boundEvidenceReceipt(prepared.ready);
+      if (!saved || hashVerdictHex(saved) !== evidenceHash) {
+        return json({ code: "EVIDENCE_RECEIPT_MISMATCH", error: "Reload the task and sign the review against its current evidence receipt." }, 409);
+      }
+      evidence = saved;
+    } else {
+      evidence = evidenceReceipt(prepared.ready);
+    }
+    const conflict = evidence.findings.find((finding) => finding.passed !== null && ruling.clauses[finding.index]?.passed !== finding.passed);
     if (conflict) {
       return json({
         code: "EVIDENCE_CONFLICT",
@@ -170,7 +185,12 @@ export async function POST(
     clauseCount: task.clauses.length,
   });
 
-  const receipt = evidence ? { ...published, evidence } : published;
+  const receipt = evidence ? {
+    ...published, evidence,
+    ...(evidence.version === 2 && walletProof ? {
+      reviewProof: { signature: walletProof.signature, issuedAt: walletProof.issuedAt, decisionHash: signedHash, evidenceHash },
+    } : {}),
+  } : published;
   const settled = await settleVerdict({
     task,
     creator,

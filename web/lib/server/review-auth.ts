@@ -42,10 +42,21 @@ export function verifyReviewProof(params: {
   now?: number;
 }): ReviewAuthResult {
   const { taskId, reviewerAddress, decisionHash, proof } = params;
-  const now = params.now ?? Date.now();
+  return verifyWalletProof({
+    address: reviewerAddress, proof, now: params.now, missing: "This ruling is not signed.",
+    message: (issuedAt) => reviewAuthMessage({ taskId, reviewerAddress, decisionHash, issuedAt }),
+  });
+}
 
+export function verifyWalletProof({ address, proof, now = Date.now(), missing, message }: {
+  address: string;
+  proof: ReviewProof | undefined;
+  now?: number;
+  missing: string;
+  message: (issuedAt: string) => string;
+}): ReviewAuthResult {
   if (!proof || typeof proof.signature !== "string" || typeof proof.issuedAt !== "string") {
-    return { ok: false, reason: "This ruling is not signed.", status: 401 };
+    return { ok: false, reason: missing, status: 401 };
   }
 
   const issued = Date.parse(proof.issuedAt);
@@ -60,7 +71,7 @@ export function verifyReviewProof(params: {
 
   let publicKey: PublicKey;
   try {
-    publicKey = new PublicKey(reviewerAddress);
+    publicKey = new PublicKey(address);
   } catch {
     return { ok: false, reason: "That is not a valid wallet address.", status: 400 };
   }
@@ -75,13 +86,11 @@ export function verifyReviewProof(params: {
     return { ok: false, reason: "The signature is the wrong length.", status: 400 };
   }
 
-  const message = new TextEncoder().encode(
-    reviewAuthMessage({ taskId, reviewerAddress, decisionHash, issuedAt: proof.issuedAt })
-  );
+  const messageBytes = new TextEncoder().encode(message(proof.issuedAt));
 
   let valid = false;
   try {
-    valid = ed25519.verify(signature, message, publicKey.toBytes());
+    valid = ed25519.verify(signature, messageBytes, publicKey.toBytes());
   } catch {
     // A malformed point throws rather than returning false. Same outcome.
     valid = false;
