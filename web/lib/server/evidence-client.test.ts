@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import capture from "../../../docs/winter-rubric-v2/payout-receipt.json";
 import { fetchEvidenceRecord, verifyEvidenceReceipt, type EvidenceRecord } from "../evidence-client";
 import { hashVerdictHex } from "../hash";
+import { verifyWorkCertificate, type WorkCertificate } from "../work-certificate";
 
 const sample = (): EvidenceRecord => ({
   version: 1, cluster: "localnet", taskId: capture.record, state: capture.state,
@@ -48,5 +49,28 @@ describe("receipt client", () => {
     expect(await fetchEvidenceRecord("http://127.0.0.1:4317", capture.record)).toEqual(sample());
     expect(fetcher.mock.calls[0][0].pathname).toBe(`/api/v1/tasks/${capture.record}/evidence`);
     await expect(fetchEvidenceRecord("http://127.0.0.1:4317", "other")).rejects.toThrow("Unexpected evidence record.");
+  });
+});
+
+describe("work certificates", () => {
+  it("requires an approved receipt and matching independent chain details", () => {
+    const record = sample();
+    const chain = {
+      program: "fixture-program", genesis: "fixture-genesis", taskAddress: capture.task,
+      worker: "fixture-worker", creator: "fixture-creator", mint: "fixture-mint", amountBaseUnits: "1000000",
+      rubricHash: record.rubricHash, submissionHash: record.submissionHash!, reasoningHash: capture.reasoningHash,
+      settlementSignature: capture.settlement,
+    };
+    const certificate: WorkCertificate = {
+      version: 1, program: chain.program, genesis: chain.genesis, taskAddress: chain.taskAddress,
+      worker: chain.worker, creator: chain.creator, bounty: { mint: chain.mint, amountBaseUnits: chain.amountBaseUnits },
+      settlement: { signature: capture.settlement, explorerUrl: "" }, record,
+    };
+    expect(verifyWorkCertificate(certificate, chain)).toBe(true);
+    expect(verifyWorkCertificate({ ...certificate, worker: "other-worker" }, chain)).toBe(false);
+    expect(verifyWorkCertificate({ ...certificate, genesis: "other-network" }, chain)).toBe(false);
+    expect(verifyWorkCertificate({ ...certificate, record: { ...record, state: "REFUNDED" } }, chain)).toBe(false);
+    expect(verifyWorkCertificate(certificate, { ...chain, settlementSignature: "other-transaction" })).toBe(false);
+    expect(verifyWorkCertificate(certificate, { ...chain, reasoningHash: "f".repeat(64) })).toBe(false);
   });
 });

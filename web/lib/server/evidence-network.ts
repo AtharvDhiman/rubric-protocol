@@ -11,6 +11,8 @@ const confirmationInstructions = {
   create: "create_task",
   submit: "submit_work",
   reclaim: "reclaim_expired",
+  settle: "submit_verdict",
+  settleDispute: "settle_dispute",
 };
 
 export async function evidenceConfirmationMatches(
@@ -24,7 +26,8 @@ export async function evidenceConfirmationMatches(
   const program = new PublicKey(idl.address);
   const expectedTask = taskPda(new PublicKey(creatorAddress), taskId, program);
   const instruction = idl.instructions.find((item) => item.name === confirmationInstructions[step]);
-  const taskIndex = instruction?.accounts.findIndex((item) => item.name === "task") ?? -1;
+  const taskIndex = instruction?.accounts.flatMap((item) => "accounts" in item ? item.accounts : [item])
+    .findIndex((item) => item.name === "task") ?? -1;
   if (!instruction || taskIndex < 0) return false;
   const tx = await serverConnection().getTransaction(signature, {
     commitment: "confirmed",

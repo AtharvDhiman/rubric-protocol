@@ -6,11 +6,14 @@ import { hashSubmissionHex } from "../hash";
 import { keys, makeOnChain, makeTask } from "./route-test-kit";
 
 const mocks = vi.hoisted(() => ({
-  updateMany: vi.fn(), runVerdict: vi.fn(), getGenesisHash: vi.fn(),
+  updateMany: vi.fn(), runVerdict: vi.fn(), getGenesisHash: vi.fn(), court: vi.fn(),
 }));
 vi.mock("@/lib/db", () => ({ prisma: { task: { updateMany: mocks.updateMany } } }));
 vi.mock("@/lib/verifier", () => ({ runVerdict: mocks.runVerdict }));
 vi.mock("./program", () => ({ serverConnection: () => ({ getGenesisHash: mocks.getGenesisHash }) }));
+vi.mock("@/lib/evidence-court-gemini", () => ({ configuredCourtModels: () => ({
+  assessor: { model: "fixture", run: mocks.court }, checker: { model: "fixture", run: mocks.court },
+}) }));
 
 import { holdEvidenceTask } from "./evidence-review";
 import { evidenceNetworkFailure } from "./evidence-network";
@@ -74,6 +77,22 @@ describe("evidence review handoff", () => {
     vi.stubEnv("RUBRIC_EVIDENCE_AI", "0");
     await holdEvidenceTask(ready);
     expect(mocks.runVerdict).not.toHaveBeenCalled();
+  });
+
+  it("keeps typed results authoritative and records the two advisory roles after hold", async () => {
+    const extended = { ...ready, task: { ...ready.task, clauses: [...clauses, "[evidence:v2] PNG missing.png width=1 height=1"] } };
+    mocks.court.mockImplementation(async (prompt) => {
+      expect(mocks.updateMany.mock.calls[0][0].data.state).toBe("HELD");
+      expect(prompt.clauses).toEqual([{ index: 1, criterion: clauses[1] }]);
+      return { findings: [{ index: 1, result: "supports", citations: ["note-1"], rationale: "The notes name their CSV source." }] };
+    });
+    const result = await holdEvidenceTask(extended);
+    expect(mocks.court).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      outcome: "needs_manual_review", evidence: { findings: [{ passed: false }, { passed: false }] },
+      court: { sameModel: true, clauses: [{ index: 1, status: "agreed" }] },
+    });
+    expect(mocks.updateMany.mock.calls[1][0].where).toEqual({ id: ready.task.id, state: "HELD" });
   });
 });
 

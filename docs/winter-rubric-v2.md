@@ -35,6 +35,23 @@ cd web
 npx tsx scripts/draft-evidence-rubric.mts /path/to/brief.txt
 ```
 
+The free-tier run with `gemini-3.5-flash-lite` returned a schema-valid CSV and human-review draft. An earlier result failed exact evidence-syntax validation. The next result passed after the prompt clarified which entries require the literal rule. Calls to `gemini-3.1-flash-lite` returned HTTP 503, and a `gemini-3.5-flash-lite` call returned HTTP 504. [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing)
+
+## AI Court
+
+For an evidence-v2 task, local collection labels bounded excerpts from public notes and the deterministic receipt. The assessor and blind checker receive the same collection independently and can comment on human-review clauses. Each result must reference an available source. A missing source, a malformed response, a provider failure, different outcomes, or a lack of overlapping citations leaves the clause for the reviewer. The two role results and latencies appear on the task and versioned evidence API, outside the deterministic evidence receipt. The reviewer still signs the decision, and typed checks retain their original authority.
+
+With `RUBRIC_EVIDENCE_AI=1`, both calls use `GEMINI_MODEL` by default. Use `GEMINI_COURT_CHECKER_MODEL` for a separate confirmed free-tier model. The record indicates when both roles share a model. The pending human hold is written before any model calls. A human can settle the hold while the providers respond. Only an advisory record available at review time is included in the final on-chain verdict hash.
+
+Run `npx tsx scripts/benchmark-evidence-court.mts` with a confirmed free-tier key. The four synthetic cases cover a reproducible command, direct contradiction, missing artifact evidence, and instructions embedded in untrusted notes. Each case has one pre-labeled judgment. The benchmark counts valid responses, label matches, paired agreement, and elapsed wall time per role.
+
+| Live run | Assessor | Checker | Paired agreement |
+| --- | --- | --- | --- |
+| Two models | 0 valid of 4. All four Gemini 3.1 Flash-Lite calls returned HTTP 503. | 3 valid of 4 and all three matched. One Gemini 3.5 Flash-Lite response failed validation. | No comparable pairs |
+| Shared Gemini 3.5 Flash-Lite model | 3 valid of 4 and all three matched | 1 valid of 4 and matched | 1 of 1 comparable pairs |
+
+The observed wall times ranged from 1,270 to 17,823 ms, including provider errors. Four synthetic cases measure behavior in this rehearsal. [Two-model benchmark](winter-rubric-v2/court-benchmark.json) · [Shared-model benchmark](winter-rubric-v2/court-benchmark-shared-model.json)
+
 ## Link two milestones
 
 Use the milestone-enabled program on a dedicated test deployment. Build its IDL and set `RUBRIC_IDL_FILE` to that absolute path, `NEXT_PUBLIC_PROGRAM_ID` to its address, and `NEXT_PUBLIC_RUBRIC_MILESTONES=1`. Create and fund two open tasks from the same poster wallet. In **Milestone escrow**, enter the two record IDs from their task URLs, check the exact criteria, amounts and deadlines, and sign. The program verifies both funded token accounts and seals the plan and both membership records in one transaction. Membership is permanent and a task can be linked to only one plan.
@@ -104,14 +121,20 @@ The original Devnet rehearsal was rechecked read-only against public RPC. Its pa
 
 From `web/`, run `npx tsx scripts/read-evidence-receipt.mts <app-url> <record-id> [on-chain-reasoning-hash]`. The client reuses the canonical hash implementation and verifies the v2 reviewer signature and claim binding. Supply a hash read independently from the task account to verify the chain commitment. The CLI returned `valid` for both local rehearsal receipts with the independently checked hashes. The exact version 1 format remains verifiable against the published reasoning hash.
 
+## Verified work and certificates
+
+Open `/portfolio/<worker-wallet>` or follow **Worker’s verified portfolio** on a completed evidence task. The portfolio lists approved evidence payouts only. The app checks the program account, chain state, worker, mint, amount, committed hashes, confirmed settlement instruction, and signed evidence receipt before serving each item. Historical records require an RPC endpoint that retains their transactions.
+
+`GET /api/v1/tasks/<record-id>/certificate?download=1` exports JSON containing the exact receipt, task address, program and network genesis, worker, bounty, and confirmed settlement signature. The existing receipt client verifies its embedded record, and `verifyWorkCertificate` also checks the network, worker, payment details and transaction against independently obtained chain data. The mobile check downloaded a revised-work certificate by keyboard and confirmed the refund endpoint returned 404. [Local work certificate](winter-rubric-v2/work-certificate.json) · [Mobile portfolio](winter-rubric-v2/portfolio-mobile.jpg)
+
 ## Remaining checklist
 
 | Checklist | Remaining work |
 | --- | --- |
 | 1, 3 | CSV covers rows, headers and exact bytes. Typed value checks need a real acceptance criterion. The image check currently covers PNG dimensions and SHA-256. Other image formats and OCR need a specific use case. |
-| 7–8, 25 | Gemini draft validation was exercised with simulated responses. Live drafting and accuracy measurements need a confirmed free-tier project and labeled cases. Independent model assessment and checking roles are pending. |
+| 25 | The four labeled cases measured free-tier latency, availability, and agreement. A larger representative corpus and repeated measurements would be required to estimate accuracy. |
 | 16–17 | The dispute flow supports chain confirmation recovery and displays pending and settled decisions. General in-app notifications and chain-to-index reconciliation monitoring remain pending. Existing holds, public verifier health and ordinary reclaim remain available. |
-| 18–24 | Duplicate-artifact flags, agent spending and payment authorization, receipt-based portfolios, and certificates need their own workflows. Current checks cover sealed submission mismatches, missing named files, deterministic checks, private credentials, and signed review. |
+| 18, 21–22 | Duplicate-artifact flags and scoped agent spending and payment authorization remain pending. Current checks cover sealed submission mismatches, missing named files, deterministic checks, private credentials, and signed review. |
 | 26–29 | Historical Devnet movements and local milestone receipts are recorded. The versioned draft, evidence status, receipt, and milestone endpoints have a receipt client and worked example. A v2 transaction analytics screen and signed webhooks are pending. |
 | 30, 33 | Full browser signing coverage for Submit, Review, and Dispute and fresh public Devnet proof are pending. Browser, local wallet, chain and API proof are recorded above. |
 | 35–36 | [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. Participation needs entrant confirmation. Recording, registration, publication, and submission remain pending. |

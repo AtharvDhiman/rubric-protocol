@@ -18,6 +18,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { isEvidenceRubric, parseEvidence, usesExtendedEvidence, type EvidenceFinding } from "@/lib/evidence";
 import { hashVerdictHex } from "@/lib/hash";
 import type { EvidenceReceiptV2 } from "@/lib/server/evidence-review";
+import { boundEvidenceCourt } from "@/lib/evidence-court";
 import { readDispute } from "@/lib/server/disputes";
 import { EvidenceFiles } from "./EvidenceFiles";
 import { CheckEvidenceButton } from "./CheckEvidenceButton";
@@ -164,6 +165,7 @@ export default async function TaskPage({
   const receipt = verdict?.evidence;
   const receiptHash = receipt?.version === 2 ? hashVerdictHex(receipt) : undefined;
   const advisory = receipt?.version !== 2 ? receipt?.advisory : undefined;
+  const court = receipt?.version === 2 ? boundEvidenceCourt(task.verdictJson, receipt) : undefined;
 
   const pda = taskPdaSafe(task.creatorAddress, task.onchainTaskId);
   const settled = task.state === "SETTLED";
@@ -450,7 +452,30 @@ export default async function TaskPage({
                   </ul>
                 </details>
               )}
+              {court && (
+                <details>
+                  <summary>AI Court suggestions for human review</summary>
+                  <p>Evidence collection used local Rubric extracts. {court.sameModel ? "Both roles used the same model in independent calls." : "The two roles used different models."}</p>
+                  <ul>
+                    {court.clauses.map(({ index, status }) => (
+                      <li key={index}>Clause {index + 1} · {status === "agreed" ? "Roles agree" : status === "missing" ? "Insufficient evidence" : status === "disagreement" ? "Roles disagree" : "No valid model findings"}</li>
+                    ))}
+                  </ul>
+                  {[{ label: "Assessor", role: court.assessor }, { label: "Independent checker", role: court.checker }].map(({ label, role }) => (
+                    <div key={label}>
+                      <p>{label} · {role.model} · {role.elapsedMs} ms · {role.status}</p>
+                      <ul>{role.findings.map(({ index, result, rationale, citations }) => (
+                        <li key={index}>Clause {index + 1} · {result} · {rationale} {citations.length > 0 && `(${citations.join(", ")})`}</li>
+                      ))}</ul>
+                    </div>
+                  ))}
+                  <ul>{court.collection.sources.map(({ id, origin, location, text }) => (
+                    <li key={id}><code>{id}</code> · {origin} · {location} · {text}</li>
+                  ))}</ul>
+                </details>
+              )}
               <Link className="btn btn-text" href={`/api/v1/tasks/${task.id}/evidence`}>Open evidence record JSON</Link>
+              {settled && task.workerAddress && <Link className="btn btn-text" href={`/portfolio/${task.workerAddress}`}>Worker’s verified portfolio</Link>}
             </section>
           )}
 

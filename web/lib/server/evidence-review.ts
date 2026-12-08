@@ -5,6 +5,8 @@ import { z } from "zod";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { prisma } from "@/lib/db";
 import { decodeArtifact, inspectEvidence, parseEvidence, parseExtendedCheck, usesExtendedEvidence } from "@/lib/evidence";
+import { boundEvidenceCourt, runEvidenceCourt } from "@/lib/evidence-court";
+import { configuredCourtModels } from "@/lib/evidence-court-gemini";
 import { normalizeText, toHex } from "@/lib/hash";
 import { runVerdict } from "@/lib/verifier";
 import { inspectExtendedEvidence } from "./evidence-sources";
@@ -12,7 +14,7 @@ import type { Ready } from "./judging";
 
 export function evidenceReceipt({ task, onChain }: Ready) {
   return {
-    version: 1,
+    version: 1 as const,
     submissionHash: onChain.submissionHashHex,
     findings: inspectEvidence(task.clauses, task.submissionContent as string),
   };
@@ -95,7 +97,7 @@ async function holdExtendedEvidence(ready: Ready) {
   const { task } = ready;
   // Freeze the observations so later provider behavior cannot change a signed receipt.
   const saved = boundEvidenceReceipt(ready);
-  if (task.state === "HELD" && saved) return { outcome: "needs_manual_review", evidence: saved, heldReason };
+  if (task.state === "HELD" && saved) return { outcome: "needs_manual_review", evidence: saved, court: boundEvidenceCourt(task.verdictJson, saved), heldReason };
   const submissionHash = ready.onChain.submissionHashHex;
   if (!submissionHash) throw new Error("A checked evidence task must have a sealed submission hash.");
   const evidence: EvidenceReceiptV2 = {
@@ -109,11 +111,21 @@ async function holdExtendedEvidence(ready: Ready) {
     where: { id: task.id, state: { in: ["OPEN", "SUBMITTED"] } },
     data: { state: "HELD", heldReason, verdictJson: report as Prisma.InputJsonValue },
   });
-  if (claim.count) return { ...report, heldReason };
+  if (claim.count) {
+    const models = configuredCourtModels();
+    const packet = parseEvidence(task.submissionContent as string);
+    if (!models || !packet.ok) return { ...report, heldReason };
+    const court = await runEvidenceCourt({ ...evidence, observations: evidence.findings, clauses: task.clauses, notes: packet.packet.notes }, models);
+    if (!court) return { ...report, heldReason };
+    const withCourt = { ...report, court };
+    // Only the winning observer starts the models. A reviewer may settle while they respond.
+    await prisma.task.updateMany({ where: { id: task.id, state: "HELD" }, data: { verdictJson: withCourt as Prisma.InputJsonValue } });
+    return { ...withCourt, heldReason };
+  }
   // If a separate process completed first, expose only the receipt it saved.
   const current = await prisma.task.findUnique({ where: { id: task.id } });
   const published = current?.state === "HELD" ? boundEvidenceReceipt({ ...ready, task: current }) : null;
-  return { outcome: "needs_manual_review", evidence: published, heldReason };
+  return { outcome: "needs_manual_review", evidence: published, court: boundEvidenceCourt(current?.verdictJson, published), heldReason };
 }
 
 export async function holdEvidenceTask(ready: Ready) {

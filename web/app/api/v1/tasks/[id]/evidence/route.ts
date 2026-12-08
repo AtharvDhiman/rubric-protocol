@@ -4,6 +4,7 @@ import { solanaCluster, explorerTxUrl } from "@/lib/env";
 import { isEvidenceRubric } from "@/lib/evidence";
 import type { EvidenceRecord } from "@/lib/evidence-client";
 import { refundWasRuling } from "@/lib/outcome";
+import { boundEvidenceCourt } from "@/lib/evidence-court";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     ...(task.verdictJson?.dispute ? { reviewedSubmissionHash: task.verdictJson.dispute.reviewedSubmissionHash } : {}),
     review: { required: !terminalRuling && task.state !== "REFUNDED", heldReason: task.heldReason },
     evidence,
+    court: boundEvidenceCourt(task.verdictJson, evidence),
     receipt: terminalRuling && evidence && task.txSettle && task.verdictReasoningHash ? {
       reasoningHash: task.verdictReasoningHash,
       signature: task.txSettle,

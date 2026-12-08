@@ -60,6 +60,7 @@ export default function MyWorkPage() {
       <p className="page-lede">
         Matters posted by the connected wallet.
       </p>
+      {address && <Link href={`/portfolio/${address}`} className="btn btn-text">View my verified work</Link>}
       <hr className="rule" style={{ marginTop: 24 }} />
 
       {!connected && (

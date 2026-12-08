@@ -3,6 +3,7 @@ import bs58 from "bs58";
 import { hashVerdictHex, hashRubricHex } from "./hash";
 import { decisionHash, reviewAuthMessage, reviewerOfModel, validateDecision } from "./review";
 import type { EvidenceFinding } from "./evidence";
+import type { CourtRecord } from "./evidence-court";
 
 type Evidence = {
   version: 1 | 2;
@@ -22,6 +23,7 @@ export type EvidenceRecord = {
   reviewedSubmissionHash?: string;
   review: { required: boolean; heldReason: string | null };
   evidence: Evidence | null;
+  court?: CourtRecord;
   receipt: { reasoningHash: string; signature: string; explorerUrl: string; verdict: unknown } | null;
 };
 

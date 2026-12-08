@@ -32,6 +32,7 @@ import { isEvidenceRubric, usesExtendedEvidence, validateEvidenceClauses } from 
 import { hashVerdictHex } from "@/lib/hash";
 import { evidenceNetworkFailure } from "@/lib/server/evidence-network";
 import { boundEvidenceReceipt, evidenceReceipt, type EvidenceReceiptV2 } from "@/lib/server/evidence-review";
+import { boundEvidenceCourt } from "@/lib/evidence-court";
 import { applyVerdictGuards } from "@/lib/verifier";
 import {
   REVIEW_CONFIDENCE,
@@ -185,8 +186,10 @@ export async function POST(
     clauseCount: task.clauses.length,
   });
 
+  const court = evidence?.version === 2 ? boundEvidenceCourt(task.verdictJson, evidence) : undefined;
   const receipt = evidence ? {
     ...published, evidence,
+    ...(court ? { court } : {}),
     ...(evidence.version === 2 && walletProof ? {
       reviewProof: { signature: walletProof.signature, issuedAt: walletProof.issuedAt, decisionHash: signedHash, evidenceHash },
     } : {}),
