@@ -1,6 +1,6 @@
 "use client";
 
-import { decodeArtifact, type Artifact } from "@/lib/evidence";
+import { decodeArtifact, duplicateArtifacts, type Artifact } from "@/lib/evidence";
 
 export function EvidenceFiles({ files }: { files: Artifact[] }) {
   function download(file: Artifact) {
@@ -12,7 +12,8 @@ export function EvidenceFiles({ files }: { files: Artifact[] }) {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
-  return (
+  const duplicates = duplicateArtifacts(files);
+  return (<>
     <ul aria-label="Submitted files">
       {files.map((file) => (
         <li key={file.name}>
@@ -22,5 +23,9 @@ export function EvidenceFiles({ files }: { files: Artifact[] }) {
         </li>
       ))}
     </ul>
-  );
+    {duplicates.length > 0 && <aside aria-label="Duplicate artifact bytes">
+      <p>Some attached files have identical bytes. Review whether each file fulfills its stated purpose.</p>
+      <ul>{duplicates.map(({ sha256, files }) => <li key={sha256}>{files.join(", ")}</li>)}</ul>
+    </aside>}
+  </>);
 }

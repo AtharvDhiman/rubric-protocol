@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { GET as readTask } from "@/app/api/tasks/[id]/route";
 import { solanaCluster, explorerTxUrl } from "@/lib/env";
-import { isEvidenceRubric } from "@/lib/evidence";
+import { duplicateArtifacts, isEvidenceRubric, parseEvidence } from "@/lib/evidence";
 import type { EvidenceRecord } from "@/lib/evidence-client";
 import { refundWasRuling } from "@/lib/outcome";
 import { boundEvidenceCourt } from "@/lib/evidence-court";
@@ -15,6 +15,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!isEvidenceRubric(task.clauses)) return NextResponse.json({ error: "Evidence task not found." }, { status: 404 });
   const terminalRuling = task.state === "SETTLED" || (task.state === "REFUNDED" && refundWasRuling(task.verdictJson));
   const evidence = task.verdictJson?.evidence ?? null;
+  const packet = typeof task.submissionContent === "string" ? parseEvidence(task.submissionContent) : null;
   const record: EvidenceRecord = {
     version: 1,
     cluster: solanaCluster(),
@@ -26,6 +27,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     ...(task.verdictJson?.dispute ? { reviewedSubmissionHash: task.verdictJson.dispute.reviewedSubmissionHash } : {}),
     review: { required: !terminalRuling && task.state !== "REFUNDED", heldReason: task.heldReason },
     evidence,
+    ...(packet?.ok ? { duplicateArtifacts: duplicateArtifacts(packet.packet.artifacts) } : {}),
     court: boundEvidenceCourt(task.verdictJson, evidence),
     receipt: terminalRuling && evidence && task.txSettle && task.verdictReasoningHash ? {
       reasoningHash: task.verdictReasoningHash,

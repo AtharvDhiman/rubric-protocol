@@ -14,12 +14,13 @@ import {
   TEST_NETWORK_EXPLANATION,
   TEST_NETWORK_HEADING,
   approvalText,
+  amountFor,
   headlineKicker,
   orNone,
   usdc,
   type CacheMeta,
 } from "./traction-format";
-import type { Activity, IndependentActivity, TractionReport } from "./traction";
+import { caveatsFor, type Activity, type IndependentActivity, type TractionReport } from "./traction";
 
 export interface ViewRow {
   label: string;
@@ -76,7 +77,7 @@ export interface TextSegment {
 
 // A base58 address (32-44 characters) first, so its digits are not split off one by one; then
 // a number with an optional unit.
-const FIGURE = /[1-9A-HJ-NP-Za-km-z]{32,44}|\d[\d.,]*(?:\s?(?:USDC|%))?/g;
+const FIGURE = /[1-9A-HJ-NP-Za-km-z]{32,44}|\d[\d.,]*(?:\s?(?:test base units|USDC|%))?/g;
 
 /**
  * Split a sentence into prose and figures. DESIGN.md puts every verifiable figure in the mono
@@ -112,25 +113,25 @@ export function explorerAddressUrlFor(cluster: Cluster, address: string): string
   return null;
 }
 
-function activityRows(a: Activity): ViewRow[] {
+function activityRows(a: Activity, amount: typeof usdc): ViewRow[] {
   return [
     {
       label: "Tasks",
       value: String(a.tasks),
       note: `open ${a.open}, submitted ${a.submitted}, settled ${a.settled}, rejected ${a.refundedRejected}, reclaimed ${a.refundedReclaimed}`,
     },
-    { label: "Posted", value: usdc(a.postedVolume) },
+    { label: "Posted", value: amount(a.postedVolume) },
     {
       label: "Settled",
-      value: usdc(a.settledVolume),
-      note: `workers received ${usdc(a.settledNet)}, fees ${usdc(a.settledFees)}`,
+      value: amount(a.settledVolume),
+      note: `workers received ${amount(a.settledNet)}, fees ${amount(a.settledFees)}`,
     },
-    { label: "Refunded", value: usdc(a.refundedVolume) },
+    { label: "Refunded", value: amount(a.refundedVolume) },
   ];
 }
 
-function headlineRows(ind: IndependentActivity): ViewRow[] {
-  const [tasks, ...money] = activityRows(ind);
+function headlineRows(ind: IndependentActivity, amount: typeof usdc): ViewRow[] {
+  const [tasks, ...money] = activityRows(ind, amount);
   return [
     tasks,
     {
@@ -148,26 +149,27 @@ function headlineRows(ind: IndependentActivity): ViewRow[] {
     },
     {
       label: "Median bounty",
-      value: orNone(ind.medianBounty),
-      note: `median settled ${orNone(ind.medianSettledBounty)}`,
+      value: orNone(ind.medianBounty, amount),
+      note: `median settled ${orNone(ind.medianSettledBounty, amount)}`,
     },
   ];
 }
 
 export function buildTractionView(report: TractionReport, p: Provenance, cache?: CacheMeta): TractionView {
   const knownCluster = p.cluster !== "unknown";
+  const amount = amountFor(p);
   return {
     notice: isTestNetwork(p)
       ? { heading: TEST_NETWORK_HEADING, explanation: TEST_NETWORK_EXPLANATION }
       : null,
     stale: cache?.stale ? { ageSeconds: cache.ageSeconds } : null,
     headlineKicker: headlineKicker(report),
-    headline: headlineRows(report.independent),
-    setAside: activityRows(report.selfDealt),
-    teamControlled: activityRows(report.teamControlled),
+    headline: headlineRows(report.independent, amount),
+    setAside: activityRows(report.selfDealt, amount),
+    teamControlled: activityRows(report.teamControlled, amount),
     teamWallets: report.teamWallets,
-    weekly: report.weekly.map((w) => ({ week: w.weekStart, settled: String(w.settled), volume: usdc(w.volume) })),
-    caveats: report.caveats,
+    weekly: report.weekly.map((w) => ({ week: w.weekStart, settled: String(w.settled), volume: amount(w.volume) })),
+    caveats: caveatsFor(report, amount),
     provenance: [
       {
         label: "Cluster",

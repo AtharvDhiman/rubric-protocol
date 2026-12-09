@@ -214,11 +214,14 @@ export async function GET(request: Request) {
     Math.max(1, Number(url.searchParams.get("perPage") ?? 20) || 20)
   );
   const category = url.searchParams.get("category");
+  const wallet = url.searchParams.get("wallet");
+  if (wallet !== null && !isValidAddress(wallet)) return badRequest("wallet must be a valid Solana address.");
 
   // PENDING tasks are deliberately excluded: their create transaction has not
   // confirmed, so showing them on the docket would advertise bounties that do
   // not exist on-chain.
   const where: Record<string, unknown> = { state: { not: "PENDING" } };
+  if (wallet) where.OR = [{ creatorAddress: wallet }, { workerAddress: wallet }];
   if (category && (CATEGORIES as readonly string[]).includes(category)) {
     where.category = category;
   }
@@ -246,6 +249,7 @@ export async function GET(request: Request) {
           category: true,
           state: true,
           creatorAddress: true,
+          workerAddress: true,
           confidence: true,
           // Read only to say whether a refund was a rejection; it is NOT sent on (the
           // full ruling does not belong in a 50-row list).

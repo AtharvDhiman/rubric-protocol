@@ -104,6 +104,17 @@ export function decodeArtifact(artifact: Artifact): Uint8Array {
   return Uint8Array.from(atob(artifact.base64), (character) => character.charCodeAt(0));
 }
 
+export function duplicateArtifacts(artifacts: Artifact[]): { sha256: string; files: string[] }[] {
+  const byDigest = new Map<string, string[]>();
+  for (const artifact of artifacts) {
+    const digest = toHex(sha256(decodeArtifact(artifact)));
+    const names = byDigest.get(digest);
+    if (names) names.push(artifact.name);
+    else byDigest.set(digest, [artifact.name]);
+  }
+  return [...byDigest].flatMap(([sha256, files]) => files.length > 1 ? [{ sha256, files }] : []);
+}
+
 export function serializeEvidence(notes: string, artifacts: Artifact[]): string {
   return JSON.stringify({
     version: 1,

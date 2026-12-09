@@ -60,6 +60,8 @@ The initial version supports two milestones per plan. Funding occurs when the in
 
 See [signed disputes and revisions](winter-disputes.md) for participant eligibility, the settlement pause, migration, and the local signed payout and refund proof.
 
+See [monitoring and integrations](winter-integrations.md) for wallet status updates, duplicate artifact flags, the settlement health endpoint, signed webhook delivery, and the scoped rehearsal wallets.
+
 ## Compatibility and verification
 
 The evidence changes require no program upgrade. The milestone instruction adds two account types and preserves the existing Task, Config and Limits layouts. Neither workflow requires a Prisma migration. Keep the public deployment separate. Use Node 22.13 or newer for PDF.js. Set `RUBRIC_EVIDENCE_AI=0` to turn off Gemini. Use `NEXT_PUBLIC_RUBRIC_MILESTONES=0` to hide milestone creation. Keep the v2 reviewer available for already sealed v2 tasks until they settle or reach the reclaim window.
@@ -74,7 +76,7 @@ npm run build
 
 If a Windows install fails in a transitive wallet SDK's install script, run `npm ci --ignore-scripts` followed by `npm run db:generate` from `web/`. The baseline browser rehearsal used this setup.
 
-The baseline web run passed 936 tests. The latest web run passed 971 with seven live-provider skips. Type checking, production build and lint passed with the command above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The tests simulate Gemini and GitHub responses, run the real PDF and PNG checks on generated fixtures, and use real reviewer wallet signatures with simulated database and chain state.
+The baseline web run passed 936 tests. The completed upgrade run passed 1,002 with the seven opt-in judge tests skipped. Type checking, production build and lint passed with the commands above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The suite simulates Gemini and source retrieval, runs real parsers on fixtures, and uses real wallet signatures with simulated database and chain state. Live Gemini checks and actual Devnet settlements ran separately.
 
 The Anchor suite ran against a fresh Agave 4.3.2 validator with disposable wallets and SPL test tokens. The `sBPFv3` default build passed 51 tests and skipped two cases reserved for `short-grace`. The `short-grace` build passed all 53. The new cases verify exact fee rounding, one winning transaction among concurrent settlement requests, concurrent attempts to reuse a milestone, rollback of a rejected plan, and an expired second milestone being reclaimed after the first milestone paid.
 
@@ -113,7 +115,22 @@ The desktop browser also exercised duplicate task rejection, displayed both exac
 
 The first end-to-end run held a valid PDF because bundling changed how PDF.js found its worker module. The fix loads the traced worker from disk with Node. The repeat run recovered the expected page 2 text and verified both settlement paths. The production trace includes the worker and the PDF.js module. The Next.js server measured 697 ms and 818 ms for the two warm verification requests, including local extraction, the live GitHub read, and the database write. These two timings measure the evidence path with Gemini disabled.
 
-The original Devnet rehearsal was rechecked read-only against public RPC. Its payout at slot 530802477 moved 980,000 test base units to the worker and 20,000 to the fee account. Its refund at slot 530802540 returned 1,000,000 test base units to the poster. New v2 and milestone transactions were verified on the local validator. The public Devnet RPC faucet returned HTTP 410, and the programmatic faucet pools checked did not have usable deployment funding. The dedicated v2 binary compiled to sBPFv3. [Historical Devnet payout](https://explorer.solana.com/tx/4gozS5W2HJSSGnjePWtdv49DAQgyAUr415KFz8JtTLkucfZjc86yJarDaAFbTtP6zER39fH2HT6L1J2R84txmzxV?cluster=devnet) · [Historical Devnet refund](https://explorer.solana.com/tx/56nTcXY8wbMgJjEcBVH9QA2oCHpokYcJ5LSxTpqdwqtcQmCqFWEjRf5B2TZdnVmAciJX9BjhNXAz3iGZwirjjjPG?cluster=devnet)
+## Public Devnet rehearsal
+
+The new sBPFv3 program was deployed separately from the historical deployment with disposable wallets and a new test mint. The public RPC faucet returned HTTP 410. The entrant funded the disposable Devnet payer through the web faucet. The first upload hit RPC rate limits. A paced upload resumed the same buffer and confirmed each byte before deployment. The on-chain program data matched the 468,472-byte local binary byte-for-byte. [Dedicated v2 program](https://explorer.solana.com/address/5gXSaQCt3YGRoqWwZYRYRVyU6H8ha83GAsEpWhQRaagq?cluster=devnet) · [Confirmed deployment](https://explorer.solana.com/tx/5U2sG2YQdM2DoBLVuiZCpN2HpGzxdW32HeeMeD4VtSCPXhnSGQXFjMAfwDRjxNmts8GoEGRLwV1pMEwWYbqMjng7?cluster=devnet)
+
+Run the isolated app with the dedicated program's IDL and confirmed Devnet genesis, then run `npx tsx scripts/evidence-devnet.mjs --initialize --v2 --milestones --disputes --agent-scope`. The poster's signed approval locked two one-million-base-unit tasks under a cumulative two-million-unit cap. The worker signed both submissions and a revision for the first task. The reviewer signed both separate rulings. The rehearsal confirmed both escrow closures, the sibling balance after payout, original and revised submission hashes, and idempotent settlement. The receipt client independently verified both reviewer signatures against the reasoning hashes checked on-chain. [Signed plan](https://explorer.solana.com/tx/5QkHd7vE4GicFW99ArHL2Hmk9C5uauAepjHfhA1v2MV6CHPS2AGutHmrQmBRjAhN5NC1nHgizAq51Syxy1Z2CugU?cluster=devnet) · [Devnet receipts and approval](winter-rubric-v2/devnet-v2-rehearsal.json)
+
+| Confirmed outcome | Slot | Test token movement |
+| --- | --- | --- |
+| [Revised milestone payout](https://explorer.solana.com/tx/2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux?cluster=devnet) | 530888666 | 980,000 base units to the worker and 20,000 fee |
+| [Disputed milestone refund](https://explorer.solana.com/tx/5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ?cluster=devnet) | 530888744 | 1,000,000 base units to the poster and zero fee |
+
+The desktop browser showed the plan's paid and refunded milestones. The 390px mobile view showed the signed dispute decision and revision without horizontal overflow. The app's settlement-health check returned HTTP 200 with two matching records and no mismatches or unreadable accounts. [Devnet milestones](winter-rubric-v2/devnet-milestones.jpg) · [Mobile Devnet dispute](winter-rubric-v2/devnet-mobile-dispute.jpg)
+
+Separate runs with `--v2 --web` and `--v2 --png` each paid on passing work and refunded on failing work. The website run recorded the live IANA title for both receipts. The PNG run recorded a measured 1 × 1 match and a 2 × 1 mismatch. The labeled Devnet `/stats` endpoint reported all six tasks under the team-controlled test wallets, three payouts and three ruled refunds, and zero external activity. [Website and PNG Devnet evidence](winter-rubric-v2/devnet-evidence.json) · [On-chain test stats](winter-rubric-v2/devnet-stats.json)
+
+The original Devnet payout and refund are also still independently readable. [Historical Devnet payout](https://explorer.solana.com/tx/4gozS5W2HJSSGnjePWtdv49DAQgyAUr415KFz8JtTLkucfZjc86yJarDaAFbTtP6zER39fH2HT6L1J2R84txmzxV?cluster=devnet) · [Historical Devnet refund](https://explorer.solana.com/tx/56nTcXY8wbMgJjEcBVH9QA2oCHpokYcJ5LSxTpqdwqtcQmCqFWEjRf5B2TZdnVmAciJX9BjhNXAz3iGZwirjjjPG?cluster=devnet)
 
 ## Evidence API and receipt client
 
@@ -133,8 +150,7 @@ Open `/portfolio/<worker-wallet>` or follow **Worker’s verified portfolio** on
 | --- | --- |
 | 1, 3 | CSV covers rows, headers and exact bytes. Typed value checks need a real acceptance criterion. The image check currently covers PNG dimensions and SHA-256. Other image formats and OCR need a specific use case. |
 | 25 | The four labeled cases measured free-tier latency, availability, and agreement. A larger representative corpus and repeated measurements would be required to estimate accuracy. |
-| 16–17 | The dispute flow supports chain confirmation recovery and displays pending and settled decisions. General in-app notifications and chain-to-index reconciliation monitoring remain pending. Existing holds, public verifier health and ordinary reclaim remain available. |
-| 18, 21–22 | Duplicate-artifact flags and scoped agent spending and payment authorization remain pending. Current checks cover sealed submission mismatches, missing named files, deterministic checks, private credentials, and signed review. |
-| 26–29 | Historical Devnet movements and local milestone receipts are recorded. The versioned draft, evidence status, receipt, and milestone endpoints have a receipt client and worked example. A v2 transaction analytics screen and signed webhooks are pending. |
-| 30, 33 | Full browser signing coverage for Submit, Review, and Dispute and fresh public Devnet proof are pending. Browser, local wallet, chain and API proof are recorded above. |
-| 35–36 | [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. Participation needs entrant confirmation. Recording, registration, publication, and submission remain pending. |
+| 16–18 | My work updates while open, the health endpoint samples recent tasks, and the dispute flow can recover its confirmation. Full-history reconciliation and cross-task duplicate detection remain outside these checks. |
+| 21–22 | The rehearsal signer applies a wallet-signed fixed task scope and budget. A hosted delegation service for unrelated agents remains pending. |
+| 30 | The browser exercised desktop and mobile receipt layouts, keyboard refresh and certificate download, and plan creation with a disposable wallet. Submission, dispute, and review wallet signatures are proven by the API rehearsal. Full browser signing coverage for these actions remains pending. |
+| 35–36 | [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. The editable English video was assembled in OpenMotion with local synthetic narration. Participation needs entrant confirmation. Registration, publication, and submission remain pending. |

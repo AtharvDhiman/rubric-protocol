@@ -15,6 +15,7 @@ import { fromHex, hashRubricHex, hashSubmissionHex, hashVerdictHex, sha256Bytes,
 import { decisionHash, reviewAuthMessage } from "../lib/review.ts";
 import { workerAuthMessage } from "../lib/worker-auth.ts";
 import { disputeActionMessage } from "../lib/disputes.ts";
+import { agentApprovalMessage, verifyAgentApproval } from "../lib/agent-approval.ts";
 import { textPdf } from "../test/fixtures/text-pdf.mjs";
 import { pngFixture } from "../test/fixtures/png.mjs";
 
@@ -160,16 +161,39 @@ const workerAddress = worker.publicKey.toBase58();
 const reviewerAddress = reviewer.publicKey.toBase58();
 const creatorAddress = poster.publicKey.toBase58();
 const scenarios = [];
+const agentScope = process.argv.includes("--agent-scope");
 
 for (const shouldPass of [true, false]) {
   const deadline = Math.floor(Date.now() / 1000) + 3600;
   const draft = await post("/api/tasks", {
     title, clauses, creatorAddress, deadline, category: "Content", mint: mint.toBase58(), bountyAmount: unit.toString(),
   }, 201);
+  assert.equal(draft.rubricHash, hashRubricHex({ title, clauses }));
+  scenarios.push({ shouldPass, draft, deadline });
+}
+
+const terms = ({ draft, deadline }) => ({ taskId: draft.taskId, rubricHash: draft.rubricHash, deadline, bountyBaseUnits: unit.toString() });
+const issuedAt = Math.floor(Date.now() / 1000);
+const approval = agentScope ? {
+  version: 1, genesis, program: programId.toBase58(), creator: creatorAddress, mint: mint.toBase58(),
+  issuedAt, expiresAt: issuedAt + 1200, perTaskBaseUnits: unit.toString(), cumulativeBaseUnits: (unit * 2n).toString(), tasks: scenarios.map(terms),
+} : null;
+const approvalHash = approval && hashVerdictHex(approval);
+const agentSignature = approval && bs58.encode(ed25519.sign(agentApprovalMessage(approval), poster.secretKey.slice(0, 32)));
+if (approval) console.log("AGENT_APPROVAL", JSON.stringify({ approval, approvalHash, agentSignature }));
+
+for (const scenario of scenarios) {
+  const { shouldPass, draft, deadline } = scenario;
   const taskId = new BN(draft.taskId);
   const task = pda(Buffer.from("task"), poster.publicKey.toBuffer(), taskId.toArrayLike(Buffer, "le", 8));
   const escrow = ata(task);
-  assert.equal(draft.rubricHash, hashRubricHex({ title, clauses }));
+  if (approval) {
+    const check = { approval, signature: agentSignature, expectedApprovalHash: approvalHash, genesis, program: approval.program,
+      creator: creatorAddress, mint: mint.toBase58(), now: Math.floor(Date.now() / 1000), task: terms(scenario) };
+    assert(verifyAgentApproval(check), "Agent escrow creation requires the poster's exact signed scope");
+    assert(!verifyAgentApproval({ ...check, task: { ...check.task, bountyBaseUnits: (unit + 1n).toString() } }));
+    assert.equal(await rpc.getAccountInfo(task), null, "An agent cannot spend twice on an approved task PDA");
+  }
 
   const seal = await posterProgram.methods.createTask(taskId, Array.from(fromHex(draft.rubricHash)), new BN(unit.toString()), new BN(deadline))
     .accounts({ creator: poster.publicKey, task, mint, creatorTokenAccount: ata(poster.publicKey) }).rpc();
@@ -177,7 +201,7 @@ for (const shouldPass of [true, false]) {
   const confirm = (signature, kind) => post("/api/tasks/confirm", { id: draft.id, signature, kind });
   assert.equal((await confirm(seal, "create")).state, "OPEN");
   assert.equal(await balance(task), unit);
-  scenarios.push({ shouldPass, draft, taskId, deadline, seal, confirm, task, escrow });
+  Object.assign(scenario, { taskId, seal, confirm, task, escrow });
 }
 
 if (process.argv.includes("--prepare-only")) {

@@ -23,6 +23,7 @@ export type EvidenceRecord = {
   reviewedSubmissionHash?: string;
   review: { required: boolean; heldReason: string | null };
   evidence: Evidence | null;
+  duplicateArtifacts?: { sha256: string; files: string[] }[];
   court?: CourtRecord;
   receipt: { reasoningHash: string; signature: string; explorerUrl: string; verdict: unknown } | null;
 };

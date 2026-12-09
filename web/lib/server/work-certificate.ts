@@ -5,13 +5,13 @@ import { PublicKey } from "@solana/web3.js";
 import { explorerTxUrl, solanaCluster } from "../env";
 import { isEvidenceRubric } from "../evidence";
 import type { EvidenceRecord } from "../evidence-client";
-import { isSampleId } from "../sample-data";
+import { isSampleRow } from "../sample-data";
 import { verifyWorkCertificate, type WorkCertificate } from "../work-certificate";
 import { evidenceConfirmationMatches } from "./evidence-network";
 import { fetchTask, loadIdl, serverConnection } from "./program";
 
 export async function readWorkCertificate(task: Task): Promise<WorkCertificate | null> {
-  if (task.state !== "SETTLED" || isSampleId(task.id) || !isEvidenceRubric(task.clauses) ||
+  if (task.state !== "SETTLED" || isSampleRow(task) || !isEvidenceRubric(task.clauses) ||
       !task.workerAddress || !task.submissionHash || !task.txSettle || !task.verdictReasoningHash) return null;
   const verdict = task.verdictJson as { evidence?: EvidenceRecord["evidence"]; dispute?: { reviewedSubmissionHash: string } } | null;
   if (!verdict?.evidence) return null;

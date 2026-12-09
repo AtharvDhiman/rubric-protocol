@@ -392,7 +392,7 @@ export default async function StatsPage() {
         </>
       )}
 
-      <MetaRow footnote="Amounts in USDC. Computed from the chain." record="RECORD INDEX · STATS" />
+      <MetaRow footnote={view?.notice ? "Amounts in test mint base units. Computed from the chain." : "Computed from the chain."} record="RECORD INDEX · STATS" />
     </article>
   );
 }

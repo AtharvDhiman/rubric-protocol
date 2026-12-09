@@ -4,11 +4,11 @@
 
 **Project** Rubric Protocol
 
-**Update** Reviewable PDF and GitHub evidence for milestone escrow
+**Update** Verifiable evidence, milestone escrow, and signed dispute review on Solana Devnet
 
-**Public video URL and publication date** Pending recording and publication
+**Public video URL and publication date** Pending publication. The English cut is 1 minute 42 seconds.
 
-**Takeaway** The app rehearsal found a PDF worker bundling issue that passed unit tests. Loading the worker through Node resolved it. Two local-validator milestones then paid and refunded independently, and their signed reasoning hashes matched the chain.
+**Takeaway** The app rehearsal found a PDF worker bundling issue that passed unit tests. Loading the worker through Node resolved it. On a dedicated Devnet program, one milestone paid after an independently signed revision review and the other refunded in full. Both signed reasoning hashes matched the chain. [Devnet rehearsal](winter-rubric-v2.md#public-devnet-rehearsal)
 
 **Superteam Vietnam support, sessions, and team credits** Add details and dates once confirmed by the entrant.
 
@@ -21,4 +21,4 @@
 - Publish the subtitled video on X, LinkedIn, or Facebook. On X the listing specifies `@SuperteamVN` and `@solana`. Use `#WinterChallenge #RaceUpdates`. Create one Earn entry and add each later update to that entry. Include public video links and dates, learning, relevant organizer involvement, and credits in **Anything Else** or a Google Doc available to anyone with the link. [Official Race Updates listing](https://superteam.fun/earn/listing/build-station-winter-challenge-race-updates)
 - The page data shows status `OPEN`. The body labels 10 December 2026 as the proposed opening. The listed closing time is 19 January 2027 at 11:59 PM Vietnam time, or 10:29 PM IST. The body proposes a winner announcement by 22 January, and the listing's header data shows 26 January. Recheck the organizer's page at entry time. [Official Race Updates listing](https://superteam.fun/earn/listing/build-station-winter-challenge-race-updates)
 
-Registration, video recording, publication, and Earn submission are pending.
+Registration, publication, and Earn submission are pending entrant confirmation and explicit authorization.

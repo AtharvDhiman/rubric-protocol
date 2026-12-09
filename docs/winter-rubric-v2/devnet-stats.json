@@ -1,0 +1,85 @@
+{
+  "provenance": {
+    "programId": "5gXSaQCt3YGRoqWwZYRYRVyU6H8ha83GAsEpWhQRaagq",
+    "cluster": "devnet",
+    "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "slot": 530890979,
+    "fetchedAt": "2026-12-08T17:01:51.332Z"
+  },
+  "testNetwork": true,
+  "amountUnit": "mint base units",
+  "report": {
+    "mint": "Cf3ZkY1Atz2SgNWRmKRQpSykaVePTy3iyvMjjXQihmVy",
+    "feeBps": 200,
+    "recordsRead": 6,
+    "otherMint": 0,
+    "unknownState": 0,
+    "independent": {
+      "tasks": 0,
+      "open": 0,
+      "submitted": 0,
+      "settled": 0,
+      "refundedRejected": 0,
+      "refundedReclaimed": 0,
+      "postedVolume": "0",
+      "settledVolume": "0",
+      "settledFees": "0",
+      "settledNet": "0",
+      "refundedVolume": "0",
+      "posters": 0,
+      "workers": 0,
+      "repeatPosters": 0,
+      "repeatSettledPosters": 0,
+      "pairs": 0,
+      "reciprocalPairs": 0,
+      "walletsInBothRoles": 0,
+      "medianBounty": null,
+      "medianSettledBounty": null,
+      "approvalRate": null
+    },
+    "selfDealt": {
+      "tasks": 0,
+      "open": 0,
+      "submitted": 0,
+      "settled": 0,
+      "refundedRejected": 0,
+      "refundedReclaimed": 0,
+      "postedVolume": "0",
+      "settledVolume": "0",
+      "settledFees": "0",
+      "settledNet": "0",
+      "refundedVolume": "0"
+    },
+    "teamControlled": {
+      "tasks": 6,
+      "open": 0,
+      "submitted": 0,
+      "settled": 3,
+      "refundedRejected": 3,
+      "refundedReclaimed": 0,
+      "postedVolume": "6000000",
+      "settledVolume": "3000000",
+      "settledFees": "60000",
+      "settledNet": "2940000",
+      "refundedVolume": "3000000"
+    },
+    "teamWallets": [
+      "BDxVXpsJEVt8ZcJqCYuWgS4ejHtsSspNyvgcEaCVkGAr",
+      "Eqsmhpe8KZQg2rzApH6jeyVh24yY4cEkLVruKqT3M54S"
+    ],
+    "weekly": [],
+    "caveats": [
+      "Wallets are not people. One person can use any number of wallets, so distinct posters and workers are upper bounds on distinct humans.",
+      "Volume is activity, not demand. Nothing requires the worker to differ from the poster, and a second wallet defeats any rule that they do; the 2% fee is paid to a wallet the operator controls, so fabricating volume costs only network fees.",
+      "Same-wallet tasks are excluded from the headline and shown separately. That removes the laziest wash trading and nothing more.",
+      "The chain records when a verdict landed, not when the work was submitted, so these figures say nothing about how fast a verdict is.",
+      "On any cluster other than mainnet the funds are test funds, and none of this is traction.",
+      "Only the 2 wallet(s) declared as the team's are set aside. A team wallet that was not declared is counted as independent.",
+      "6 task(s) had a declared team wallet as poster or worker (6,000,000 test base units posted, 3,000,000 test base units settled) and are excluded from the headline."
+    ]
+  },
+  "cache": {
+    "stale": false,
+    "ageSeconds": 0
+  }
+}

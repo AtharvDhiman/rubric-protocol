@@ -38,7 +38,7 @@ describe("the test-network notice", () => {
 });
 
 describe("the headline", () => {
-  const v = buildTractionView(report, prov());
+  const v = buildTractionView(report, prov("mainnet"));
   const row = (label: string) => v.headline.find((r) => r.label === label);
 
   it("counts only the independent tasks", () => {
@@ -83,7 +83,7 @@ describe("the headline", () => {
 
 describe("the set-aside block", () => {
   it("holds the same-wallet task, so nothing is hidden", () => {
-    const v = buildTractionView(report, prov());
+    const v = buildTractionView(report, prov("mainnet"));
     expect(v.setAside.find((r) => r.label === "Tasks")?.value).toBe("1");
     expect(v.setAside.find((r) => r.label === "Posted")?.value).toBe("9.00 USDC");
     expect(v.setAside.find((r) => r.label === "Settled")?.value).toBe("9.00 USDC");
@@ -92,7 +92,7 @@ describe("the set-aside block", () => {
 
 describe("the weekly table", () => {
   it("lists headline weeks only, with settled counts and USDC volume", () => {
-    const v = buildTractionView(report, prov());
+    const v = buildTractionView(report, prov("mainnet"));
     expect(v.weekly).toEqual([{ week: "2026-09-21", settled: "1", volume: "5.00 USDC" }]);
   });
 });
@@ -220,8 +220,8 @@ describe("the page's verification prose", () => {
 });
 
 describe("agreement with the script's text report", () => {
-  it("every USDC amount the script prints is on the page, and the page adds none", () => {
-    const amounts = (s: string) => new Set(s.match(/\d+(?:\.\d+)? USDC/g) ?? []);
+  it("every amount the script prints is on the page in the cluster's units", () => {
+    const amounts = (s: string) => new Set(s.match(/[\d,.]+ (?:USDC|test base units)/g) ?? []);
     for (const cluster of ["devnet", "mainnet"] as const) {
       const text = formatTractionText(report, prov(cluster));
       // The text report's boilerplate has no amounts; its figures are the same ones.
@@ -229,6 +229,12 @@ describe("agreement with the script's text report", () => {
       const fromView = amounts(everything(buildTractionView(report, prov(cluster))));
       expect([...fromView].sort(), cluster).toEqual([...fromText].sort());
     }
+  });
+
+  it("shows test mints in exact base units", () => {
+    const v = buildTractionView(report, prov("devnet"));
+    expect(v.headline.find(({ label }) => label === "Settled")?.value).toBe("5,000,000 test base units");
+    expect(everything(v)).not.toContain("USDC");
   });
 
   it("the headline counts match the script's", () => {
@@ -246,8 +252,8 @@ describe("the team's wallets on the page", () => {
     { creator: "A", worker: "B", mint: "M", bountyAmount: 5_000_000n, state: "settled", approved: true, decidedAt: 1_790_000_000 },
     { creator: "TEAMWALLET", worker: "B", mint: "M", bountyAmount: 7_000_000n, state: "settled", approved: true, decidedAt: 1_790_000_000 },
   ];
-  const declared = buildTractionView(buildTractionReport(records2, { mint: "M", feeBps: 200, teamWallets: ["TEAMWALLET"] }), prov());
-  const undeclared = buildTractionView(buildTractionReport(records2, { mint: "M", feeBps: 200 }), prov());
+  const declared = buildTractionView(buildTractionReport(records2, { mint: "M", feeBps: 200, teamWallets: ["TEAMWALLET"] }), prov("mainnet"));
+  const undeclared = buildTractionView(buildTractionReport(records2, { mint: "M", feeBps: 200 }), prov("mainnet"));
 
   it("lists the declared wallets and sets the team's task aside in its own rows", () => {
     expect(declared.teamWallets).toEqual(["TEAMWALLET"]);

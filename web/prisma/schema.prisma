@@ -84,6 +84,7 @@ model Task {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   disputePublications DisputePublication[]
+  webhookDeliveries   WebhookDelivery[]
 
   /// The real identity of a task on-chain is (creator, task_id).
   @@unique([creatorAddress, onchainTaskId])
@@ -100,4 +101,19 @@ model DisputePublication {
   task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@id([taskId, kind, hash])
+}
+
+model WebhookDelivery {
+  id             String   @id
+  subscriber     String
+  taskId         String
+  body           String
+  attempts       Int      @default(0)
+  nextAttemptAt  DateTime @default(now())
+  deliveredAt    DateTime?
+  lastHttpStatus Int?
+  task           Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriber, taskId])
+  @@index([subscriber, deliveredAt, nextAttemptAt])
 }

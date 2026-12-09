@@ -26,7 +26,7 @@
  * column is ever added, these are the only three things that change.
  */
 
-const OPERATIONAL_PREFIX = "[operational] ";
+export const OPERATIONAL_PREFIX = "[operational] ";
 
 /** Mark a reason as operational. Idempotent: it never stacks prefixes. */
 export function operationalHold(detail: string): string {

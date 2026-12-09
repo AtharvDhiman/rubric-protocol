@@ -79,7 +79,7 @@ export async function getVerifierHealth(): Promise<VerifierHealth> {
       activeKey: check.activeLabel,
     });
   } catch (error) {
-    console.error("[verifier-health] could not read the chain:", error);
+    console.error("[verifier-health] could not read the chain:", error instanceof Error ? error.name : "unknown error");
     return stamp(unreadableReport("could not reach the RPC"), {
       verifier: configured.keys[0].keypair.publicKey.toBase58(),
     });

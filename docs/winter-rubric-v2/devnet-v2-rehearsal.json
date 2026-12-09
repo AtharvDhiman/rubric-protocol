@@ -1,0 +1,526 @@
+{
+  "network": "devnet",
+  "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "program": "5gXSaQCt3YGRoqWwZYRYRVyU6H8ha83GAsEpWhQRaagq",
+  "programData": "81TwuYcygvHNZsCwgM4HRsfAi9uvTin7YV7buUs97UgH",
+  "mint": "Cf3ZkY1Atz2SgNWRmKRQpSykaVePTy3iyvMjjXQihmVy",
+  "bytecodeSha256": "32579a02e981057329bfc203332a6dfddc463bc14fbaa844e733a8c714125e9a",
+  "deployment": {
+    "signature": "5U2sG2YQdM2DoBLVuiZCpN2HpGzxdW32HeeMeD4VtSCPXhnSGQXFjMAfwDRjxNmts8GoEGRLwV1pMEwWYbqMjng7",
+    "slot": 530888432,
+    "explorer": "https://explorer.solana.com/tx/5U2sG2YQdM2DoBLVuiZCpN2HpGzxdW32HeeMeD4VtSCPXhnSGQXFjMAfwDRjxNmts8GoEGRLwV1pMEwWYbqMjng7?cluster=devnet"
+  },
+  "plan": {
+    "address": "BFuRV93eySiExvFhyKYowEejFHTkaAcvbxcxWtijLpGd",
+    "signature": "5QkHd7vE4GicFW99ArHL2Hmk9C5uauAepjHfhA1v2MV6CHPS2AGutHmrQmBRjAhN5NC1nHgizAq51Syxy1Z2CugU",
+    "total": "2000000",
+    "explorer": "https://explorer.solana.com/tx/5QkHd7vE4GicFW99ArHL2Hmk9C5uauAepjHfhA1v2MV6CHPS2AGutHmrQmBRjAhN5NC1nHgizAq51Syxy1Z2CugU?cluster=devnet"
+  },
+  "wallets": {
+    "admin": "A8gP9L1bhPf8MG15uahosEoS1NWAGEJfMEopmWZiadxs",
+    "poster": "BDxVXpsJEVt8ZcJqCYuWgS4ejHtsSspNyvgcEaCVkGAr",
+    "worker": "Eqsmhpe8KZQg2rzApH6jeyVh24yY4cEkLVruKqT3M54S",
+    "reviewer": "Css1j7gJUKSqqYj1MyoqMawycU13VG7AhTwig2cgKT4t",
+    "verifier": "HURoHJVG3gUgmacZUt7XmMmScAmiWB2nv5LKm7VxrVD7",
+    "fee": "AfNiMjfRzhnxpAH595BBSssbJ8wPCyY73CFKLXk9b9yP",
+    "mint": "Cf3ZkY1Atz2SgNWRmKRQpSykaVePTy3iyvMjjXQihmVy"
+  },
+  "agent": {
+    "approval": {
+      "version": 1,
+      "genesis": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+      "program": "5gXSaQCt3YGRoqWwZYRYRVyU6H8ha83GAsEpWhQRaagq",
+      "creator": "BDxVXpsJEVt8ZcJqCYuWgS4ejHtsSspNyvgcEaCVkGAr",
+      "mint": "Cf3ZkY1Atz2SgNWRmKRQpSykaVePTy3iyvMjjXQihmVy",
+      "issuedAt": 1796748727,
+      "expiresAt": 1796749927,
+      "perTaskBaseUnits": "1000000",
+      "cumulativeBaseUnits": "2000000",
+      "tasks": [
+        {
+          "taskId": "31402313",
+          "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+          "deadline": 1796752325,
+          "bountyBaseUnits": "1000000"
+        },
+        {
+          "taskId": "40042602",
+          "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+          "deadline": 1796752327,
+          "bountyBaseUnits": "1000000"
+        }
+      ]
+    },
+    "approvalHash": "28858a901ab1c83cb8a0fc1539fb15556da68e4b283345923a7639d3482402b9",
+    "agentSignature": "5JFkn8H1wyEWqJ9LATrtPq7KTBhKSnPSk5BGkwyGtXGZGzruxmZxMixK2Y5WijZ35PKrN4hsQHEfMCRMAU7oKERG"
+  },
+  "cases": [
+    {
+      "case": "revised payout",
+      "task": "8rtYmc9jREERLNCm3oeh4VWkqAiYLBNL6EfDqPiheyg9",
+      "record": "cmxexsuvj0000psfnwi437z6s",
+      "settlement": "2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux",
+      "reasoningHash": "7be19b14887370721c2f490b7881c93ab3da306ae637758e9e140a87d26b11c8",
+      "slot": 530888666,
+      "blockTime": 1796748755,
+      "explorer": "https://explorer.solana.com/tx/2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux?cluster=devnet",
+      "dispute": {
+        "address": "AKXxw8HUAsi7CjTKFrA2AmGPJ2RAGjmecFgC9rFyaBfB",
+        "opened": "26skiquMXu91KB7Aqc3DwVLCtgSkxpHEz9u2ZcmXT3h1WTgfKYgggsMXgis2D8PF4TWu1srarN2FoHjSUv6WfAcy",
+        "revised": "4qivkzWGm8XLnhVXWPVejRBR62Sa22cgZrnaTqQv8EmMaisgA2k45cBCVPHUGzxyAJRe4tzD9XAcNQ3CCm7jcrfq",
+        "signed": "3nNJLQw3RfJT1faG1kTn3cZUMKpYx7uHMY1disQ4dj46vqFNuqLZx4pDx5G53CCczWeDvYKA2CTog1rcdrveHs8u",
+        "originalHash": "aa4200b4a04fbde8de0839140c129e80d1a8606b35c7e7eb5fd9a7ed4b6a28fc",
+        "reviewedSubmissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d",
+        "settlement": "2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux"
+      },
+      "movementBaseUnits": {
+        "worker": "980000",
+        "poster": "0",
+        "fee": "20000"
+      },
+      "receipt": {
+        "version": 1,
+        "cluster": "devnet",
+        "taskId": "cmxexsuvj0000psfnwi437z6s",
+        "state": "SETTLED",
+        "rubric": {
+          "title": "Winter v2 evidence rehearsal",
+          "clauses": [
+            "[evidence:v1] CSV results.csv rows>=2 columns=id,status",
+            "[evidence:v1] SHA256 results.csv d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+            "[evidence:v2] PDF report.pdf contains \"Acceptance summary\"",
+            "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE",
+            "The public notes name one reproducible lesson from the verification."
+          ]
+        },
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "submissionHash": "aa4200b4a04fbde8de0839140c129e80d1a8606b35c7e7eb5fd9a7ed4b6a28fc",
+        "reviewedSubmissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d",
+        "review": {
+          "required": false,
+          "heldReason": null
+        },
+        "evidence": {
+          "version": 2,
+          "findings": [
+            {
+              "file": "results.csv",
+              "kind": "csv",
+              "rows": 2,
+              "bytes": 24,
+              "index": 0,
+              "method": "measured",
+              "passed": true,
+              "reason": "2 data rows (minimum 2). All required columns found.",
+              "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+              "expected": "At least 2 data rows and headers id, status",
+              "observed": "2 data rows (minimum 2). All required columns found.",
+              "missingColumns": []
+            },
+            {
+              "file": "results.csv",
+              "kind": "sha256",
+              "bytes": 24,
+              "index": 1,
+              "method": "measured",
+              "passed": true,
+              "reason": "The exact file bytes match the sealed SHA-256.",
+              "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+              "expected": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+              "observed": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8"
+            },
+            {
+              "file": "report.pdf",
+              "kind": "pdf",
+              "page": 2,
+              "bytes": 881,
+              "index": 2,
+              "method": "extracted",
+              "passed": true,
+              "reason": "The required phrase appears on page 2.",
+              "sha256": "bafbf911acdb6d7aa4234b47fb512ec4c825e3c041df041a66c3422144ef9ace",
+              "excerpt": "Acceptance summary: fixture delivered.",
+              "expected": "Acceptance summary",
+              "observed": "Acceptance summary: fixture delivered."
+            },
+            {
+              "file": "LICENSE",
+              "kind": "github",
+              "bytes": 1069,
+              "index": 3,
+              "method": "measured",
+              "passed": true,
+              "reason": "The submitted file matches the pinned GitHub bytes.",
+              "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+              "source": {
+                "url": "https://github.com/AtharvDhiman/rubric-protocol/blob/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE",
+                "path": "LICENSE",
+                "commit": "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea",
+                "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                "retrievedAt": "2026-12-08T16:52:30.775Z"
+              },
+              "expected": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+              "observed": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b"
+            }
+          ],
+          "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+          "submissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d"
+        },
+        "duplicateArtifacts": [],
+        "receipt": {
+          "reasoningHash": "7be19b14887370721c2f490b7881c93ab3da306ae637758e9e140a87d26b11c8",
+          "signature": "2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux",
+          "explorerUrl": "https://explorer.solana.com/tx/2PEp5rxfkB5TzdUyFoJ8W1D7wi9iHDkAfPtYdYWi4JSmLAyrNnnrnw23nY86a4J8do9LyekB43kWpQotWq8pYBux?cluster=devnet",
+          "verdict": {
+            "model": "human:Css1j7gJUKSqqYj1MyoqMawycU13VG7AhTwig2cgKT4t",
+            "clauses": [
+              {
+                "index": 0,
+                "passed": true,
+                "reason": "2 data rows (minimum 2). All required columns found."
+              },
+              {
+                "index": 1,
+                "passed": true,
+                "reason": "The exact file bytes match the sealed SHA-256."
+              },
+              {
+                "index": 2,
+                "passed": true,
+                "reason": "The required phrase appears on page 2."
+              },
+              {
+                "index": 3,
+                "passed": true,
+                "reason": "The submitted file matches the pinned GitHub bytes."
+              },
+              {
+                "index": 4,
+                "passed": true,
+                "reason": "The public notes document the local rehearsal."
+              }
+            ],
+            "dispute": {
+              "address": "AKXxw8HUAsi7CjTKFrA2AmGPJ2RAGjmecFgC9rFyaBfB",
+              "originalHash": "aa4200b4a04fbde8de0839140c129e80d1a8606b35c7e7eb5fd9a7ed4b6a28fc",
+              "reviewedSubmissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d"
+            },
+            "outcome": "approved",
+            "summary": "Independent dispute review of the committed submission and evidence receipt.",
+            "approved": true,
+            "evidence": {
+              "version": 2,
+              "findings": [
+                {
+                  "file": "results.csv",
+                  "kind": "csv",
+                  "rows": 2,
+                  "bytes": 24,
+                  "index": 0,
+                  "method": "measured",
+                  "passed": true,
+                  "reason": "2 data rows (minimum 2). All required columns found.",
+                  "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+                  "expected": "At least 2 data rows and headers id, status",
+                  "observed": "2 data rows (minimum 2). All required columns found.",
+                  "missingColumns": []
+                },
+                {
+                  "file": "results.csv",
+                  "kind": "sha256",
+                  "bytes": 24,
+                  "index": 1,
+                  "method": "measured",
+                  "passed": true,
+                  "reason": "The exact file bytes match the sealed SHA-256.",
+                  "sha256": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+                  "expected": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+                  "observed": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8"
+                },
+                {
+                  "file": "report.pdf",
+                  "kind": "pdf",
+                  "page": 2,
+                  "bytes": 881,
+                  "index": 2,
+                  "method": "extracted",
+                  "passed": true,
+                  "reason": "The required phrase appears on page 2.",
+                  "sha256": "bafbf911acdb6d7aa4234b47fb512ec4c825e3c041df041a66c3422144ef9ace",
+                  "excerpt": "Acceptance summary: fixture delivered.",
+                  "expected": "Acceptance summary",
+                  "observed": "Acceptance summary: fixture delivered."
+                },
+                {
+                  "file": "LICENSE",
+                  "kind": "github",
+                  "bytes": 1069,
+                  "index": 3,
+                  "method": "measured",
+                  "passed": true,
+                  "reason": "The submitted file matches the pinned GitHub bytes.",
+                  "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                  "source": {
+                    "url": "https://github.com/AtharvDhiman/rubric-protocol/blob/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE",
+                    "path": "LICENSE",
+                    "commit": "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea",
+                    "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                    "retrievedAt": "2026-12-08T16:52:30.775Z"
+                  },
+                  "expected": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                  "observed": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b"
+                }
+              ],
+              "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+              "submissionHash": "b49c84c823fd2583b706ef9e98fbae35a3247a5c64033a9bd99a8fe929f8cb2d"
+            },
+            "confidence": 100,
+            "clauseCount": 5,
+            "reviewProof": {
+              "issuedAt": "2026-12-08T16:52:31.526Z",
+              "signature": "gMYNuHPTBj49s8BPVJGihVaa1hJ2d29TWjBi4zFT73eKBBar2tbVwUfcexv8eS1GQD5sHAL2tmTmeq3pwj92CW9",
+              "decisionHash": "1367bcc8d1af07c003a3e268718f5d31faccc7164740c0dbbab35deb77fae24d",
+              "evidenceHash": "6a88ebdd3104af1578f0df0e9ed91c80509f3b09b15cc15215c21df3fda78d6d"
+            },
+            "rubricTitle": "Winter v2 evidence rehearsal"
+          }
+        }
+      }
+    },
+    {
+      "case": "dispute refund",
+      "task": "BiPXZAQ7uexSdUVLDgf5Kg2EgP6TzDjCvL4qDN2UVaaJ",
+      "record": "cmxexsv270001psfnfiyoodbw",
+      "settlement": "5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ",
+      "reasoningHash": "cf5e519653b46cde24297864317b488eb6c0a62ad8ad4ee272a648a2b4fdeeed",
+      "slot": 530888744,
+      "blockTime": 1796748774,
+      "explorer": "https://explorer.solana.com/tx/5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ?cluster=devnet",
+      "dispute": {
+        "address": "3LtikxnPbUU7YRDRwMDm9ghsdUQzGWSs2zjqzj3AKFkx",
+        "opened": "2AzWBsupLq8k6Up7hFxzBDTgQaNMhmK9ubLW5dk8bqvakZTWLHXSTtaxszPKMMN5GpKqehj9UVhhhxmeqFJDSeY8",
+        "signed": "3kTsH9S4iudWV4SontD33XFkPNkH43zs6vqxXWwo4GGYsnT6KJURZyAg3avfqeoSVNHyyj3D2HYARpmUK6sBp7fR",
+        "originalHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37",
+        "reviewedSubmissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37",
+        "settlement": "5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ"
+      },
+      "movementBaseUnits": {
+        "worker": "0",
+        "poster": "1000000",
+        "fee": "0"
+      },
+      "receipt": {
+        "version": 1,
+        "cluster": "devnet",
+        "taskId": "cmxexsv270001psfnfiyoodbw",
+        "state": "REFUNDED",
+        "rubric": {
+          "title": "Winter v2 evidence rehearsal",
+          "clauses": [
+            "[evidence:v1] CSV results.csv rows>=2 columns=id,status",
+            "[evidence:v1] SHA256 results.csv d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+            "[evidence:v2] PDF report.pdf contains \"Acceptance summary\"",
+            "[evidence:v2] GITHUB LICENSE AtharvDhiman/rubric-protocol cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea LICENSE",
+            "The public notes name one reproducible lesson from the verification."
+          ]
+        },
+        "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+        "submissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37",
+        "reviewedSubmissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37",
+        "review": {
+          "required": false,
+          "heldReason": null
+        },
+        "evidence": {
+          "version": 2,
+          "findings": [
+            {
+              "file": "results.csv",
+              "kind": "csv",
+              "rows": 1,
+              "bytes": 17,
+              "index": 0,
+              "method": "measured",
+              "passed": false,
+              "reason": "1 data rows (minimum 2). Missing columns: status.",
+              "sha256": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd",
+              "expected": "At least 2 data rows and headers id, status",
+              "observed": "1 data rows (minimum 2). Missing columns: status.",
+              "missingColumns": [
+                "status"
+              ]
+            },
+            {
+              "file": "results.csv",
+              "kind": "sha256",
+              "bytes": 17,
+              "index": 1,
+              "method": "measured",
+              "passed": false,
+              "reason": "The file digest differs from the sealed SHA-256.",
+              "sha256": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd",
+              "expected": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+              "observed": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd"
+            },
+            {
+              "file": "report.pdf",
+              "kind": "pdf",
+              "page": 1,
+              "bytes": 862,
+              "index": 2,
+              "method": "extracted",
+              "passed": false,
+              "reason": "The required phrase was absent from the extracted text on all 2 pages.",
+              "sha256": "2b487209bc635d31c640ecb9c29027653b381613082e5d00a5c559b8a0eea1c7",
+              "excerpt": "Rehearsal cover",
+              "expected": "Acceptance summary",
+              "observed": "The required phrase was absent from the extracted text on all 2 pages."
+            },
+            {
+              "file": "LICENSE",
+              "kind": "github",
+              "bytes": 1070,
+              "index": 3,
+              "method": "measured",
+              "passed": false,
+              "reason": "The submitted file differs from the pinned GitHub bytes.",
+              "sha256": "a5677dc783d1f3622596fa20df623e117a969e83990c934c3450ce6684691988",
+              "source": {
+                "url": "https://github.com/AtharvDhiman/rubric-protocol/blob/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE",
+                "path": "LICENSE",
+                "commit": "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea",
+                "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                "retrievedAt": "2026-12-08T16:52:49.082Z"
+              },
+              "expected": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+              "observed": "a5677dc783d1f3622596fa20df623e117a969e83990c934c3450ce6684691988"
+            }
+          ],
+          "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+          "submissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37"
+        },
+        "duplicateArtifacts": [],
+        "receipt": {
+          "reasoningHash": "cf5e519653b46cde24297864317b488eb6c0a62ad8ad4ee272a648a2b4fdeeed",
+          "signature": "5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ",
+          "explorerUrl": "https://explorer.solana.com/tx/5vwkxxJqEsQcS9253QfzrXSGC8Rv151WbxzzbPsUng62rM4MyiQByRq7zhqgD83h6txjf74t6CvsdtJPfi2JKgDQ?cluster=devnet",
+          "verdict": {
+            "model": "human:Css1j7gJUKSqqYj1MyoqMawycU13VG7AhTwig2cgKT4t",
+            "clauses": [
+              {
+                "index": 0,
+                "passed": false,
+                "reason": "1 data rows (minimum 2). Missing columns: status."
+              },
+              {
+                "index": 1,
+                "passed": false,
+                "reason": "The file digest differs from the sealed SHA-256."
+              },
+              {
+                "index": 2,
+                "passed": false,
+                "reason": "The required phrase was absent from the extracted text on all 2 pages."
+              },
+              {
+                "index": 3,
+                "passed": false,
+                "reason": "The submitted file differs from the pinned GitHub bytes."
+              },
+              {
+                "index": 4,
+                "passed": true,
+                "reason": "The public notes document the local rehearsal."
+              }
+            ],
+            "dispute": {
+              "address": "3LtikxnPbUU7YRDRwMDm9ghsdUQzGWSs2zjqzj3AKFkx",
+              "originalHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37",
+              "reviewedSubmissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37"
+            },
+            "outcome": "rejected",
+            "summary": "Independent dispute review of the committed submission and evidence receipt.",
+            "approved": false,
+            "evidence": {
+              "version": 2,
+              "findings": [
+                {
+                  "file": "results.csv",
+                  "kind": "csv",
+                  "rows": 1,
+                  "bytes": 17,
+                  "index": 0,
+                  "method": "measured",
+                  "passed": false,
+                  "reason": "1 data rows (minimum 2). Missing columns: status.",
+                  "sha256": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd",
+                  "expected": "At least 2 data rows and headers id, status",
+                  "observed": "1 data rows (minimum 2). Missing columns: status.",
+                  "missingColumns": [
+                    "status"
+                  ]
+                },
+                {
+                  "file": "results.csv",
+                  "kind": "sha256",
+                  "bytes": 17,
+                  "index": 1,
+                  "method": "measured",
+                  "passed": false,
+                  "reason": "The file digest differs from the sealed SHA-256.",
+                  "sha256": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd",
+                  "expected": "d05002d74a7956011f5f1621be1e5093d71ba834af4cc4e49a6314534d62e5a8",
+                  "observed": "1aaa762725f79b1ecf619668032e5c7a301e0973bb3d5d7e9616f3503d183bfd"
+                },
+                {
+                  "file": "report.pdf",
+                  "kind": "pdf",
+                  "page": 1,
+                  "bytes": 862,
+                  "index": 2,
+                  "method": "extracted",
+                  "passed": false,
+                  "reason": "The required phrase was absent from the extracted text on all 2 pages.",
+                  "sha256": "2b487209bc635d31c640ecb9c29027653b381613082e5d00a5c559b8a0eea1c7",
+                  "excerpt": "Rehearsal cover",
+                  "expected": "Acceptance summary",
+                  "observed": "The required phrase was absent from the extracted text on all 2 pages."
+                },
+                {
+                  "file": "LICENSE",
+                  "kind": "github",
+                  "bytes": 1070,
+                  "index": 3,
+                  "method": "measured",
+                  "passed": false,
+                  "reason": "The submitted file differs from the pinned GitHub bytes.",
+                  "sha256": "a5677dc783d1f3622596fa20df623e117a969e83990c934c3450ce6684691988",
+                  "source": {
+                    "url": "https://github.com/AtharvDhiman/rubric-protocol/blob/cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea/LICENSE",
+                    "path": "LICENSE",
+                    "commit": "cfc4ca9d6f8a6ce045218a0f4ca017fe9c46a9ea",
+                    "sha256": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                    "retrievedAt": "2026-12-08T16:52:49.082Z"
+                  },
+                  "expected": "7c0b496cf7cc58f2be28c1ee4f6a57b7489c95e167644186126862b30a97644b",
+                  "observed": "a5677dc783d1f3622596fa20df623e117a969e83990c934c3450ce6684691988"
+                }
+              ],
+              "rubricHash": "58192ec505a5b04eab40bf40d7be5bc8b2619e3d65c813fb450b3abf8b1a8a12",
+              "submissionHash": "be72118e844fd820c41ba574af98cce96853924a11d619b683252f261a1b4b37"
+            },
+            "confidence": 100,
+            "clauseCount": 5,
+            "reviewProof": {
+              "issuedAt": "2026-12-08T16:52:49.454Z",
+              "signature": "2zDSJG2sT32gYXWfdaGsrAvsbr4fAZgCtAGZn9ZwP3rv3veJBqB9sXEfZCzkvrJiPjGfWWspkxaMuLb6fgRTvCk",
+              "decisionHash": "bc1cf98302ac6c3bc820f1ecd61028fff0d93b7a5b27b5485a15821f773a3c1a",
+              "evidenceHash": "f403e879ab951374e529ece17e9fbee0d12d5a494fc6691b6131a6fdae72bcc6"
+            },
+            "rubricTitle": "Winter v2 evidence rehearsal"
+          }
+        }
+      }
+    }
+  ]
+}

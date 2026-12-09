@@ -14,7 +14,8 @@
     "sync:idl": "node scripts/sync-idl.mjs",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "webhooks:deliver": "node --conditions=react-server --import tsx scripts/deliver-webhooks.mts"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.1.2",

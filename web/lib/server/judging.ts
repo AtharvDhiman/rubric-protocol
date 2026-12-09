@@ -78,7 +78,7 @@ export async function prepareRuling(
   try {
     onChain = await fetchTask(creator, task.onchainTaskId);
   } catch (error) {
-    console.error(`[${label}] chain read failed:`, error);
+    console.error(`[${label}] chain read failed:`, error instanceof Error ? error.name : "unknown error");
     return fail(503, { error: "Could not read the task from the chain." });
   }
   if (!onChain) return fail(409, { error: "This task does not exist on-chain." });
@@ -217,7 +217,7 @@ export async function settleVerdict(params: {
     });
   } catch (error) {
     // Never leak the SDK error to the caller - it can contain RPC internals.
-    console.error(`[${label}] submit_verdict failed:`, error);
+    console.error(`[${label}] submit_verdict failed:`, error instanceof Error ? error.name : "unknown error");
 
     // Did something else already decide it?
     const now = await fetchTask(creator, task.onchainTaskId).catch(() => null);

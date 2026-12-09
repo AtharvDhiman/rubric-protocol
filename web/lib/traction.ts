@@ -368,11 +368,11 @@ export function buildTractionReport(
 }
 
 /** The standing caveats, plus a line for anything in THIS data that needs saying. */
-export function caveatsFor(report: TractionReport): string[] {
+export function caveatsFor(report: TractionReport, amount = usdc): string[] {
   const lines: string[] = [...STANDING_CAVEATS];
   if (report.selfDealt.tasks > 0) {
     lines.push(
-      `${report.selfDealt.tasks} task(s) were posted and worked by the same wallet (${usdc(report.selfDealt.postedVolume)} posted, ${usdc(report.selfDealt.settledVolume)} settled) and are excluded from the headline.`
+      `${report.selfDealt.tasks} task(s) were posted and worked by the same wallet (${amount(report.selfDealt.postedVolume)} posted, ${amount(report.selfDealt.settledVolume)} settled) and are excluded from the headline.`
     );
   }
   if (report.teamWallets.length === 0) {
@@ -383,7 +383,7 @@ export function caveatsFor(report: TractionReport): string[] {
     );
     if (report.teamControlled.tasks > 0) {
       lines.push(
-        `${report.teamControlled.tasks} task(s) had a declared team wallet as poster or worker (${usdc(report.teamControlled.postedVolume)} posted, ${usdc(report.teamControlled.settledVolume)} settled) and are excluded from the headline.`
+        `${report.teamControlled.tasks} task(s) had a declared team wallet as poster or worker (${amount(report.teamControlled.postedVolume)} posted, ${amount(report.teamControlled.settledVolume)} settled) and are excluded from the headline.`
       );
     }
   }

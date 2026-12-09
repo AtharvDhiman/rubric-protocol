@@ -1,6 +1,6 @@
 # Public post draft
 
-Rubric Protocol now cites the exact PDF page and pinned GitHub file behind an escrow decision. A wallet signs the evidence receipt, and two linked tasks can settle independently. In the local-validator rehearsal, one milestone paid and the other refunded in full. The video shows the PDF bug the running app caught and how we fixed it.
+Rubric Protocol now cites the exact PDF page and pinned GitHub file behind an escrow decision. On Solana Devnet, one linked milestone paid after a signed dispute and revision, and the other refunded in full. The demo shows the PDF bug the running app caught and how we fixed it.
 
 @SuperteamVN @solana #WinterChallenge #RaceUpdates
 
