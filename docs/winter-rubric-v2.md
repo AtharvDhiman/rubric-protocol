@@ -78,7 +78,7 @@ If a Windows install fails in a transitive wallet SDK's install script, run `npm
 
 The baseline web run passed 936 tests. The completed upgrade run passed 1,002 with the seven opt-in judge tests skipped. Type checking, production build and lint passed with the commands above. Unscoped lint also discovers an unrelated nested Claude worktree in this checkout. The suite simulates Gemini and source retrieval, runs real parsers on fixtures, and uses real wallet signatures with simulated database and chain state. Live Gemini checks and actual Devnet settlements ran separately.
 
-The Anchor suite ran against a fresh Agave 4.3.2 validator with disposable wallets and SPL test tokens. The `sBPFv3` default build passed 51 tests and skipped two cases reserved for `short-grace`. The `short-grace` build passed all 53. The new cases verify exact fee rounding, one winning transaction among concurrent settlement requests, concurrent attempts to reuse a milestone, rollback of a rejected plan, and an expired second milestone being reclaimed after the first milestone paid.
+The Anchor suite ran against a fresh Agave 4.3.2 validator with disposable wallets and SPL test tokens. The final `sBPFv3` default build passed 52 tests and skipped three cases reserved for `short-grace`. The `short-grace` build passed all 55. The new cases verify exact fee rounding, one winning transaction among concurrent settlement requests, concurrent attempts to reuse a milestone, rollback of a rejected plan, recovery of an expired second milestone, and expiry of an unresolved dispute.
 
 ```sh
 # Run against a disposable validator with the test program deployed upgradeable.
@@ -144,6 +144,8 @@ Open `/portfolio/<worker-wallet>` or follow **Worker’s verified portfolio** on
 
 `GET /api/v1/tasks/<record-id>/certificate?download=1` exports JSON containing the exact receipt, task address, program and network genesis, worker, bounty, and confirmed settlement signature. The existing receipt client verifies its embedded record, and `verifyWorkCertificate` also checks the network, worker, payment details and transaction against independently obtained chain data. The mobile check downloaded a revised-work certificate by keyboard and confirmed the refund endpoint returned 404. [Local work certificate](winter-rubric-v2/work-certificate.json) · [Mobile portfolio](winter-rubric-v2/portfolio-mobile.jpg)
 
+The 390px Devnet portfolio showed the revised milestone and downloaded its certificate via keyboard. Verification matched the original submission, revised evidence, signed reasoning hash, and settlement transaction against the Devnet rehearsal proof. The refunded sibling milestone returned HTTP 404 at the certificate endpoint. [Public Devnet work certificate](winter-rubric-v2/devnet-work-certificate.json)
+
 ## Remaining checklist
 
 | Checklist | Remaining work |
@@ -153,4 +155,4 @@ Open `/portfolio/<worker-wallet>` or follow **Worker’s verified portfolio** on
 | 16–18 | My work updates while open, the health endpoint samples recent tasks, and the dispute flow can recover its confirmation. Full-history reconciliation and cross-task duplicate detection remain outside these checks. |
 | 21–22 | The rehearsal signer applies a wallet-signed fixed task scope and budget. A hosted delegation service for unrelated agents remains pending. |
 | 30 | The browser exercised desktop and mobile receipt layouts, keyboard refresh and certificate download, and plan creation with a disposable wallet. Submission, dispute, and review wallet signatures are proven by the API rehearsal. Full browser signing coverage for these actions remains pending. |
-| 35–36 | [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. The editable English video was assembled in OpenMotion with local synthetic narration. Participation needs entrant confirmation. Registration, publication, and submission remain pending. |
+| 35–36 | The 1:42 English OpenMotion export has 24 captions synced to the narration. [Video outline](winter-race-update-outline.md), [subtitles](winter-race-update.en.srt), [public post draft](winter-race-public-post.md), and [Earn checklist and draft](winter-race-earn-entry.md) are ready. Participation needs entrant confirmation. Registration, publication, and submission remain pending. |
